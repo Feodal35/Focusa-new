@@ -378,7 +378,7 @@ export default function Dashboard() {
   };
 
   const handleFeedback = async (difficulty: string) => {
-    if (completedTaskId && completedTaskId !== 'suggested') {
+    if (completedTaskId) {
       await feedbackService.saveFeedback(completedTaskId, difficulty);
     }
     setShowFeedback(false);

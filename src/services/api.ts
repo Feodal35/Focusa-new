@@ -90,8 +90,12 @@ export const streakService = {
 };
 
 export const feedbackService = {
-  saveFeedback: (task_id: string, difficulty: string) => withUserId(userId => 
-    supabase.from('task_feedback').insert({ task_id, difficulty, user_id: userId }).select().single()
+  saveFeedback: (task_id: string | null, difficulty: string) => withUserId(userId => 
+    supabase.from('task_feedback').insert({ 
+      task_id: task_id === 'suggested' ? null : task_id, 
+      difficulty, 
+      user_id: userId 
+    }).select().single()
   ),
 };
 
@@ -150,8 +154,23 @@ export const statsService = {
 export const analyticsService = {
   getAnalytics: () => withUserId(async (userId) => {
     const res = await supabase.from('analytics').select('*').eq('user_id', userId).single();
-    if (res.data && res.data.feedback_stats) {
-      res.data.feedbackStats = res.data.feedback_stats;
+    if (res.data) {
+      if (res.data.feedback_stats) {
+        res.data.feedbackStats = res.data.feedback_stats;
+      } else {
+        res.data.feedbackStats = { easy: 0, normal: 0, hard: 0 };
+      }
+    } else {
+      // Return default object if no record exists yet
+      return { 
+        data: { 
+          total_completed: 0, 
+          weekly_completed: 0, 
+          current_streak: 0, 
+          level: 1, 
+          feedbackStats: { easy: 0, normal: 0, hard: 0 } 
+        } 
+      };
     }
     return res;
   }),

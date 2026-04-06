@@ -1,18 +1,22 @@
 import { useState, useEffect } from 'react';
 import { focusService, analyticsService } from '../services/api';
-import { History, Calendar, CheckCircle2, XCircle, Loader2, Sparkles, BrainCircuit } from 'lucide-react';
+import { History, Calendar, CheckCircle2, XCircle, Loader2, Sparkles, BrainCircuit, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
 
 export default function HistoryPage() {
   const [history, setHistory] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     loadData();
   }, []);
 
-  const loadData = async () => {
+  const loadData = async (isManual = false) => {
+    if (isManual) setSyncing(true);
+    else setLoading(true);
+    
     try {
       // Sync analytics first to ensure stats are up to date
       await analyticsService.syncAnalytics();
@@ -27,6 +31,7 @@ export default function HistoryPage() {
       console.error("Error loading history data:", err);
     } finally {
       setLoading(false);
+      setSyncing(false);
     }
   };
 
@@ -40,10 +45,20 @@ export default function HistoryPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-8 py-4">
       <header className="space-y-2">
-        <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3">
-          <History className="text-indigo-600" />
-          Odak Geçmişi
-        </h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3">
+            <History className="text-indigo-600" />
+            Odak Geçmişi
+          </h1>
+          <button 
+            onClick={() => loadData(true)}
+            disabled={syncing}
+            className="p-2 text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-50"
+            title="Verileri Senkronize Et"
+          >
+            <RefreshCw className={syncing ? "animate-spin" : ""} size={20} />
+          </button>
+        </div>
         <p className="text-slate-500 font-medium">Geçmişteki kararların ve başarıların.</p>
       </header>
 
