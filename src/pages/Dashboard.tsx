@@ -494,34 +494,74 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Haftalık İlerleme</h3>
+        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/50 rounded-full -mr-16 -mt-16 blur-3xl group-hover:bg-indigo-100/50 transition-colors duration-500"></div>
+          
+          <div className="flex items-center justify-between mb-6 relative z-10">
+            <div className="flex items-center gap-2">
+              <div className="w-1.5 h-4 bg-indigo-600 rounded-full"></div>
+              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Haftalık İlerleme</h3>
+            </div>
             <button 
               onClick={() => loadData(true)}
-              className="p-1 text-slate-300 hover:text-indigo-600 transition-colors"
+              className="p-1.5 text-slate-300 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
               title="Senkronize Et"
             >
               <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
             </button>
           </div>
-          <div className="flex items-end gap-2 h-24 mb-4">
-            {(weeklyAnalytics?.chart_data || Array(7).fill({ status: 'pending' })).map((day: any, i: number) => (
-              <div key={i} className="flex-1 flex flex-col items-center gap-2">
-                <div 
-                  className={`w-full rounded-t-sm ${day.status === 'completed' ? 'bg-green-500 h-full' : day.status === 'missed' ? 'bg-red-200 h-4' : 'bg-slate-100 h-2'}`}
-                ></div>
+
+          <div className="flex items-end gap-2 h-28 mb-6 relative z-10 px-1">
+            {(weeklyAnalytics?.chart_data || Array(7).fill({ status: 'pending', day: '' })).map((day: any, i: number) => (
+              <div key={i} className="flex-1 flex flex-col items-center gap-2 group/bar">
+                <div className="relative w-full flex flex-col justify-end h-full">
+                  {/* Background track */}
+                  <div className="absolute inset-0 bg-slate-50 rounded-full w-full opacity-50"></div>
+                  
+                  {/* Actual bar */}
+                  <motion.div 
+                    initial={{ height: 0 }}
+                    animate={{ 
+                      height: day.status === 'completed' ? '100%' : day.status === 'missed' ? '25%' : '8%' 
+                    }}
+                    transition={{ type: "spring", stiffness: 100, damping: 15, delay: i * 0.05 }}
+                    className={`relative w-full rounded-full transition-all duration-300 shadow-sm ${
+                      day.status === 'completed' 
+                        ? 'bg-gradient-to-t from-green-500 to-green-400' 
+                        : day.status === 'missed' 
+                          ? 'bg-gradient-to-t from-red-400 to-red-300' 
+                          : 'bg-slate-200'
+                    }`}
+                  >
+                    {day.status === 'completed' && (
+                      <div className="absolute top-1 left-1/2 -translate-x-1/2 w-1 h-1 bg-white/50 rounded-full"></div>
+                    )}
+                  </motion.div>
+                </div>
+                <span className={`text-[9px] font-black uppercase tracking-tighter ${
+                  day.status === 'completed' ? 'text-green-600' : 
+                  day.status === 'missed' ? 'text-red-400' : 'text-slate-400'
+                }`}>
+                  {day.day || ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'][i]}
+                </span>
               </div>
             ))}
           </div>
-          <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border border-slate-100">
-            <div className="flex flex-col items-center flex-1 border-r border-slate-200">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Tamamlanan</span>
-              <span className="text-2xl font-black text-green-600">{weeklyAnalytics?.completed_days || 0}</span>
+
+          <div className="grid grid-cols-2 gap-3 relative z-10">
+            <div className="bg-green-50/50 p-3 rounded-2xl border border-green-100/50 flex flex-col items-center justify-center transition-colors hover:bg-green-50">
+              <span className="text-[9px] font-black text-green-600/60 uppercase tracking-widest mb-0.5">Başarı</span>
+              <div className="flex items-baseline gap-1">
+                <span className="text-2xl font-black text-green-600">{weeklyAnalytics?.completed_days || 0}</span>
+                <span className="text-[10px] font-bold text-green-600/40">GÜN</span>
+              </div>
             </div>
-            <div className="flex flex-col items-center flex-1">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Kaçırılan</span>
-              <span className="text-2xl font-black text-red-500">{weeklyAnalytics?.missed_days || 0}</span>
+            <div className="bg-red-50/50 p-3 rounded-2xl border border-red-100/50 flex flex-col items-center justify-center transition-colors hover:bg-red-50">
+              <span className="text-[9px] font-black text-red-600/60 uppercase tracking-widest mb-0.5">Kayıp</span>
+              <div className="flex items-baseline gap-1">
+                <span className="text-2xl font-black text-red-500">{weeklyAnalytics?.missed_days || 0}</span>
+                <span className="text-[10px] font-bold text-red-500/40">GÜN</span>
+              </div>
             </div>
           </div>
         </div>
