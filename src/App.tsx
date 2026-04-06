@@ -24,7 +24,8 @@ export default function App() {
   const [queuedItems, setQueuedItems] = useState(syncManager.getQueue().length);
 
   useEffect(() => {
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    // Fallback to your specific project URL if env var is missing
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fccvlqqcobhtdkiovpny.supabase.co';
     const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     const isValidUrl = (url: string | undefined) => {
