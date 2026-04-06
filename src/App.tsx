@@ -39,12 +39,9 @@ export default function App() {
       }
     };
 
-    if (!isValidUrl(supabaseUrl) || !supabaseAnonKey || supabaseAnonKey === 'your_supabase_anon_key' || !geminiKey) {
-      setConfigError('Yapılandırma eksik. Lütfen Netlify/Ayarlar menüsünden VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY ve VITE_GEMINI_API_KEY değerlerini girin.');
-      setLoading(false);
-      return;
-    }
-
+    // We no longer hard-block the app if keys are missing, 
+    // instead we'll show warnings inside the app components.
+    setLoading(false);
     checkOnboarding();
     
     // Sync listeners
