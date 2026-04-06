@@ -1,0 +1,850 @@
+import { useState, useEffect, useRef } from 'react';
+import { focusService, taskService, goalService, streakService, analyticsService, feedbackService, profileService, settingsService, overrideService, statsService } from '../services/api';
+import { aiService } from '../services/aiService';
+import { Target, Sparkles, CheckCircle2, Loader2, Flame, BarChart3, AlertCircle, X, Quote, Zap, Wrench, RefreshCw } from 'lucide-react';
+import { toast } from 'react-hot-toast';
+import { motion, AnimatePresence } from 'motion/react';
+
+export default function Dashboard() {
+  const [focus, setFocus] = useState<any>(null);
+  const [streak, setStreak] = useState<any>(null);
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [realtimeStats, setRealtimeStats] = useState<any>(null);
+  const [weeklyAnalytics, setWeeklyAnalytics] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [settings, setSettings] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [generating, setGenerating] = useState(false);
+  const generatingRef = useRef(false);
+  const [genStatus, setGenStatus] = useState('');
+  const [showFeedback, setShowFeedback] = useState(false);
+  const [showOverrideModal, setShowOverrideModal] = useState(false);
+  const [showExcuseModal, setShowExcuseModal] = useState(false);
+  const [excuseText, setExcuseText] = useState('');
+  const [excuseResponse, setExcuseResponse] = useState<any>(null);
+  const [checkingExcuse, setCheckingExcuse] = useState(false);
+  const [completedTaskId, setCompletedTaskId] = useState<string | null>(null);
+  const [isStarted, setIsStarted] = useState(false);
+
+  useEffect(() => {
+    loadData();
+    // Poll realtime stats every 20 minutes as requested (20 * 60 * 1000)
+    const interval = setInterval(async () => {
+      try {
+        const res = await statsService.getRealtimeStats();
+        if (res.data) {
+          setRealtimeStats(res.data);
+        }
+      } catch (err) {
+        console.error("Error polling realtime stats:", err);
+      }
+    }, 1200000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const loadData = async (isManualSync = false) => {
+    if (isManualSync) setSyncing(true);
+    else setLoading(true);
+
+    try {
+      // Sync analytics first to ensure stats are up to date
+      const syncRes = await analyticsService.syncAnalytics() as any;
+      if (syncRes?.error) {
+        console.warn("Analytics sync failed:", syncRes.error);
+      }
+
+      const [focusRes, streakRes, analyticsRes, profileRes, settingsRes, realtimeRes, weeklyRes] = await Promise.all([
+        focusService.getLatestFocus(),
+        streakService.getStreak(),
+        analyticsService.getAnalytics(),
+        profileService.getProfile(),
+        settingsService.getSettings(),
+        statsService.getRealtimeStats(),
+        analyticsService.getWeeklyAnalytics()
+      ]) as any[];
+      
+      console.log("Dashboard data loaded:", {
+        focus: focusRes?.data,
+        streak: streakRes?.data,
+        analytics: analyticsRes?.data,
+        weekly: weeklyRes?.data
+      });
+      const getLocalDateStr = (date: Date) => {
+        const offset = date.getTimezoneOffset();
+        const adjustedDate = new Date(date.getTime() - (offset * 60 * 1000));
+        return adjustedDate.toISOString().split('T')[0];
+      };
+
+      const getWeekStart = (date: Date) => {
+        const d = new Date(date);
+        const day = d.getDay();
+        const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+        const monday = new Date(d.setDate(diff));
+        monday.setHours(0, 0, 0, 0);
+        return getLocalDateStr(monday);
+      };
+
+      const today = getLocalDateStr(new Date());
+      const latestFocus = focusRes?.data;
+      const latestFocusDate = latestFocus?.created_at ? getLocalDateStr(new Date(latestFocus.created_at)) : null;
+
+      setStreak(streakRes?.data);
+      setAnalytics(analyticsRes?.data);
+      setProfile(profileRes?.data);
+      setSettings(settingsRes?.data);
+      setRealtimeStats(realtimeRes?.data);
+      
+      if (weeklyRes?.data) {
+        const weekStart = getWeekStart(new Date());
+        const currentWeek = weeklyRes.data.find((w: any) => w.week_start === weekStart);
+        setWeeklyAnalytics(currentWeek || weeklyRes.data[0] || null);
+      } else {
+        setWeeklyAnalytics(null);
+      }
+
+      if (latestFocus && latestFocusDate === today) {
+        setFocus(latestFocus);
+        if (latestFocus.task_id) {
+          const tasksRes = await taskService.getTasks() as any;
+          const task = tasksRes?.data?.find((t: any) => t.id === latestFocus.task_id);
+          if (task?.is_started) setIsStarted(true);
+        }
+      } else if (profileRes?.data?.onboarded) {
+        handleGenerateFocus(profileRes.data, analyticsRes?.data, settingsRes?.data);
+      }
+    } catch (err) {
+      console.error("Error loading dashboard data:", err);
+    } finally {
+      setLoading(false);
+      setSyncing(false);
+    }
+  };
+
+  const handleGenerateFocus = async (currentProfile?: any, currentAnalytics?: any, currentSettings?: any) => {
+    if (generatingRef.current) return;
+    generatingRef.current = true;
+    setGenerating(true);
+    setGenStatus('Görevleriniz analiz ediliyor...');
+    try {
+      const [tasksRes, goalsRes, historyRes] = await Promise.all([
+        taskService.getTasks(),
+        goalService.getGoals(),
+        focusService.getHistory()
+      ]) as any[];
+
+      const tasks = (tasksRes?.data || []).filter((t: any) => !t.is_completed);
+      const goals = (goalsRes?.data || []).map((g: any) => g.title);
+      const history = historyRes?.data || [];
+
+      setGenStatus('AI senin için en sert kararı veriyor...');
+      
+      // Reset any existing started task for this user to maintain single focus
+      try {
+        const startedTasks = (tasksRes?.data || []).filter((t: any) => t.is_started && !t.is_completed);
+        if (startedTasks.length > 0) {
+          await Promise.all(startedTasks.map((t: any) => taskService.updateTask(t.id, { is_started: false })));
+        }
+      } catch (e) {
+        console.warn("Could not reset started tasks", e);
+      }
+
+      const result = await aiService.generateFocus(
+        tasks, 
+        goals, 
+        currentProfile || profile, 
+        history,
+        currentAnalytics?.feedbackStats || analytics?.feedbackStats,
+        currentAnalytics?.currentStreak || analytics?.currentStreak,
+        currentSettings?.personality_type || settings?.personality_type
+      );
+      
+      if (result.focus.includes("Error")) {
+        throw new Error("AI odak belirleyemedi.");
+      }
+
+      // If AI suggested a new task (taskId is null), create it in the tasks table first
+      let finalTaskId = result.taskId;
+      
+      // Check if task exists by ID or by title (to avoid duplicates)
+      const existingTask = tasks.find((t: any) => 
+        (finalTaskId && t.id === finalTaskId) || 
+        (t.title.toLowerCase().trim() === result.focus.toLowerCase().trim())
+      );
+
+      if (!existingTask) {
+        try {
+          setGenStatus('Yeni görev oluşturuluyor...');
+          const newTaskRes = await taskService.createTask(result.focus) as any;
+          if (newTaskRes.data && newTaskRes.data.id) {
+            finalTaskId = newTaskRes.data.id;
+            setGenStatus('Görev başarıyla oluşturuldu!');
+            console.log("Created new task from AI suggestion:", finalTaskId);
+          }
+        } catch (e) {
+          console.error("Failed to create new task from AI suggestion", e);
+        }
+      } else {
+        finalTaskId = existingTask.id;
+      }
+
+      // Mark the task as started in the tasks table
+      const cleanFinalTaskId = (finalTaskId === 'null' || finalTaskId === 'undefined' || !finalTaskId) ? null : finalTaskId;
+      
+      if (cleanFinalTaskId) {
+        try {
+          await taskService.updateTask(cleanFinalTaskId, { is_started: true });
+        } catch (e) {
+          console.warn("Failed to mark task as started", e);
+        }
+      }
+
+      // Handle AI suggested task deletions
+      if (result.tasksToDelete && Array.isArray(result.tasksToDelete)) {
+        for (const tid of result.tasksToDelete) {
+          try {
+            await taskService.deleteTask(tid);
+            console.log(`AI deleted irrelevant task: ${tid}`);
+          } catch (e) {
+            console.warn(`Failed to delete task ${tid} suggested by AI`, e);
+          }
+        }
+      }
+
+      setGenStatus('Karar kaydediliyor...');
+      const { data } = await focusService.saveFocus(result.focus, result.reason, cleanFinalTaskId, result.strategy, result.motivation, result.dirtyTricks, result.tools) as any;
+      setFocus({ ...data, task_id: cleanFinalTaskId });
+      setIsStarted(false);
+    } catch (err: any) {
+      console.error("Focus generation error:", err);
+    } finally {
+      generatingRef.current = false;
+      setGenerating(false);
+      setGenStatus('');
+    }
+  };
+
+  const handleCompleteFocus = async () => {
+    if (!focus) return;
+    const taskId = focus.task_id || focus.taskId;
+    try {
+      if (taskId) {
+        try {
+          await taskService.updateTask(taskId, { is_completed: true });
+        } catch (e) {
+          console.warn("Task update failed, marking focus directly", e);
+        }
+      }
+      
+      // Always mark focus as completed in DB
+      await focusService.updateFocus(focus.id, { is_completed: true });
+      
+      setCompletedTaskId(taskId || 'suggested');
+      setShowFeedback(true);
+      setFocus({ ...focus, is_completed: true });
+      setIsStarted(false);
+      
+      // Sync analytics in background
+      await analyticsService.syncAnalytics();
+
+      // Refresh data
+      const [sRes, aRes, wRes] = await Promise.all([
+        streakService.getStreak(),
+        analyticsService.getAnalytics(),
+        analyticsService.getWeeklyAnalytics()
+      ]) as any[];
+      setStreak(sRes.data);
+      setAnalytics(aRes.data);
+      setWeeklyAnalytics(wRes.data?.[0] || null);
+    } catch (err) {
+      console.error("Error completing focus:", err);
+    }
+  };
+
+  const handleStartFocus = async () => {
+    if (!focus) return;
+    
+    let currentTaskId = focus.task_id;
+    
+    try {
+      if (currentTaskId) {
+        try {
+          const res = await taskService.updateTask(currentTaskId, { is_started: true }) as any;
+          if (!res.data) throw new Error("Task update failed");
+        } catch (err: any) {
+          // If task not found (deleted), recreate it
+          if (err.response?.status === 404 || err.message?.includes('not found') || err.message?.includes('Task update failed')) {
+            console.log("Task not found or update failed, recreating...");
+            const newTaskRes = await taskService.createTask(focus.focus_text) as any;
+            if (!newTaskRes.data) throw new Error("Task creation failed");
+            currentTaskId = newTaskRes.data.id;
+            
+            // Update daily_focus with new task_id
+            await focusService.updateFocus(focus.id, { task_id: currentTaskId });
+            
+            // Mark new task as started
+            await taskService.updateTask(currentTaskId, { is_started: true });
+            
+            // Update local state
+            setFocus({ ...focus, task_id: currentTaskId });
+          } else {
+            throw err;
+          }
+        }
+      } else {
+        // No task_id at all, create one
+        const newTaskRes = await taskService.createTask(focus.focus_text) as any;
+        if (!newTaskRes.data) throw new Error("Task creation failed");
+        currentTaskId = newTaskRes.data.id;
+        
+        // Update focus and task in parallel
+        await Promise.all([
+          focusService.updateFocus(focus.id, { task_id: currentTaskId }),
+          taskService.updateTask(currentTaskId, { is_started: true })
+        ]);
+        
+        setFocus({ ...focus, task_id: currentTaskId });
+      }
+      
+      setIsStarted(true);
+    } catch (err) {
+      console.error("Error starting focus:", err);
+      toast.error("Odak başlatılamadı. Lütfen internet bağlantınızı kontrol edin.");
+    }
+  };
+
+  const handleExcuseCheck = async () => {
+    if (!excuseText.trim()) return;
+    setCheckingExcuse(true);
+    try {
+      const res = await aiService.checkExcuse(excuseText) as any;
+      setExcuseResponse(res.data);
+    } catch (err) {
+      console.error("Error checking excuse:", err);
+    } finally {
+      setCheckingExcuse(false);
+    }
+  };
+
+  const handleSkipFocus = async () => {
+    if (profile?.hardcore_mode) return; // Hardcore mode prevents skipping
+    setShowExcuseModal(true);
+  };
+
+  const confirmSkipFocus = async () => {
+    if (!focus) return;
+    try {
+      if (focus.task_id) {
+        await taskService.updateTask(focus.task_id, { is_completed: false, is_started: false });
+      }
+      await focusService.updateFocus(focus.id, { is_completed: false });
+      setFocus(null);
+      setIsStarted(false);
+      setShowExcuseModal(false);
+      setExcuseText('');
+      setExcuseResponse(null);
+
+      // Sync analytics in background
+      await analyticsService.syncAnalytics();
+
+      // Refresh data
+      const [sRes, aRes, wRes] = await Promise.all([
+        streakService.getStreak(),
+        analyticsService.getAnalytics(),
+        analyticsService.getWeeklyAnalytics()
+      ]) as any[];
+      setStreak(sRes.data);
+      setAnalytics(aRes.data);
+      setWeeklyAnalytics(wRes.data?.[0] || null);
+    } catch (err) {
+      console.error("Error skipping focus:", err);
+    }
+  };
+
+  const handleOverrideFocus = async () => {
+    if (profile?.hardcore_mode) return; // Hardcore mode prevents override
+    if (!focus) return;
+    try {
+      // If the current focus was a task and it was started, reset its started status
+      if (focus.task_id && isStarted) {
+        await taskService.updateTask(focus.task_id, { is_started: false });
+      }
+      await overrideService.saveOverride(focus.focus_text, "User requested change");
+      setShowOverrideModal(false);
+      handleGenerateFocus();
+    } catch (err) {
+      console.error("Error overriding focus:", err);
+    }
+  };
+
+  const handleFeedback = async (difficulty: string) => {
+    if (completedTaskId && completedTaskId !== 'suggested') {
+      await feedbackService.saveFeedback(completedTaskId, difficulty);
+    }
+    setShowFeedback(false);
+    setCompletedTaskId(null);
+    
+    // Sync and refresh analytics for AI learning
+    await analyticsService.syncAnalytics();
+    const aRes = await analyticsService.getAnalytics() as any;
+    setAnalytics(aRes.data);
+  };
+
+  if (loading) return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6">
+      <Loader2 className="animate-spin text-indigo-600" size={40} />
+      <p className="text-slate-400 font-medium animate-pulse text-center">Veriler yükleniyor...</p>
+    </div>
+  );
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6 md:space-y-8 py-4 px-4 md:px-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">Bugün Ne Yapıyoruz?</h1>
+          <p className="text-slate-500 font-medium text-sm md:text-lg">AI senin için en kritik adımı seçti.</p>
+        </div>
+        <div className="flex items-center gap-3 bg-white px-6 py-3 rounded-2xl border border-slate-100 shadow-sm self-start md:self-center">
+          <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black">
+            {analytics?.level || Math.floor((analytics?.total_completed || 0) / 10) + 1}
+          </div>
+          <div>
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Seviye</p>
+            <p className="text-sm font-bold text-slate-900">
+              {analytics?.total_completed || 0} Görev • {
+                (analytics?.level || 1) === 1 ? 'Focus Novice' : 
+                (analytics?.level || 1) === 2 ? 'Focus Apprentice' :
+                (analytics?.level || 1) === 3 ? 'Focus Master' : 'Focus Legend'
+              }
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Reminder Banner */}
+      {focus && !focus.is_completed && (
+        <motion.div 
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-2"
+        >
+          <div className="bg-amber-50 border border-amber-100 p-4 rounded-2xl flex items-center gap-3 text-amber-700">
+            <AlertCircle size={20} className="flex-shrink-0" />
+            <p className="text-sm font-bold">Bugünkü görevini henüz tamamlamadın!</p>
+          </div>
+          {(analytics?.currentStreak || 0) > 0 && (
+            <div className="bg-red-50 border border-red-100 p-4 rounded-2xl flex items-center gap-3 text-red-700">
+              <Flame size={20} className="flex-shrink-0 animate-pulse" />
+              <p className="text-sm font-bold">⚠️ Bugün yapmazsan {analytics.currentStreak} günlük serin sıfırlanacak!</p>
+            </div>
+          )}
+        </motion.div>
+      )}
+
+      {/* Analytics Section */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-4">
+        <div className="bg-white p-4 md:p-6 rounded-[1.5rem] md:rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
+          <div className="w-10 h-10 md:w-12 md:h-12 bg-orange-50 rounded-xl md:rounded-2xl flex items-center justify-center text-orange-500 flex-shrink-0">
+            <Flame size={20} className="md:w-6 md:h-6" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">Seri</p>
+            <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.current_streak || streak?.current_streak || 0} Gün</p>
+          </div>
+        </div>
+        <div className="bg-white p-4 md:p-6 rounded-[1.5rem] md:rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
+          <div className="w-10 h-10 md:w-12 md:h-12 bg-indigo-50 rounded-xl md:rounded-2xl flex items-center justify-center text-indigo-500 flex-shrink-0">
+            <BarChart3 size={20} className="md:w-6 md:h-6" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">Toplam</p>
+            <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.total_completed || 0}</p>
+          </div>
+        </div>
+        <div className="bg-white p-4 md:p-6 rounded-[1.5rem] md:rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4 col-span-2 lg:col-span-1">
+          <div className="w-10 h-10 md:w-12 md:h-12 bg-green-50 rounded-xl md:rounded-2xl flex items-center justify-center text-green-500 flex-shrink-0">
+            <CheckCircle2 size={20} className="md:w-6 md:h-6" />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">Bu Hafta</p>
+            <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.weekly_completed || 0}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Realtime Pressure & Weekly Chart */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {realtimeStats && (
+          <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 rounded-[2rem] border border-slate-700 shadow-xl text-white">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
+              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Canlı Baskı</h3>
+            </div>
+            <div className="space-y-4">
+              <div>
+                <p className="text-3xl font-black">{realtimeStats.active_users}</p>
+                <p className="text-sm font-medium text-slate-400">kişi şu an görevini yapıyor</p>
+              </div>
+              <div className="h-px w-full bg-slate-700/50"></div>
+              <div>
+                <p className="text-3xl font-black text-green-400">%{realtimeStats.completion_rate}</p>
+                <p className="text-sm font-medium text-slate-400">bugün görevini tamamladı</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Haftalık İlerleme</h3>
+            <button 
+              onClick={() => loadData(true)}
+              className="p-1 text-slate-300 hover:text-indigo-600 transition-colors"
+              title="Senkronize Et"
+            >
+              <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
+            </button>
+          </div>
+          <div className="flex items-end gap-2 h-24 mb-4">
+            {(weeklyAnalytics?.chart_data || Array(7).fill({ status: 'pending' })).map((day: any, i: number) => (
+              <div key={i} className="flex-1 flex flex-col items-center gap-2">
+                <div 
+                  className={`w-full rounded-t-sm ${day.status === 'completed' ? 'bg-green-500 h-full' : day.status === 'missed' ? 'bg-red-200 h-4' : 'bg-slate-100 h-2'}`}
+                ></div>
+              </div>
+            ))}
+          </div>
+          <div className="flex justify-between items-center bg-slate-50 p-4 rounded-2xl border border-slate-100">
+            <div className="flex flex-col items-center flex-1 border-r border-slate-200">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Tamamlanan</span>
+              <span className="text-2xl font-black text-green-600">{weeklyAnalytics?.completed_days || 0}</span>
+            </div>
+            <div className="flex flex-col items-center flex-1">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Kaçırılan</span>
+              <span className="text-2xl font-black text-red-500">{weeklyAnalytics?.missed_days || 0}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="space-y-6 md:space-y-8">
+        {focus ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-[2rem] md:rounded-[2.5rem] shadow-2xl shadow-indigo-100 p-6 md:p-10 border border-indigo-50 relative overflow-hidden"
+          >
+            <div className="absolute -top-12 -right-12 p-4 opacity-[0.03] hidden md:block">
+              <Target size={240} className="text-indigo-600" />
+            </div>
+
+            <div className="relative z-10">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-indigo-50 text-indigo-600 rounded-full text-[10px] md:text-xs font-bold mb-4 md:mb-6 uppercase tracking-wider">
+                <Sparkles size={14} />
+                AI Önerisi
+              </div>
+
+              <h2 className="text-2xl md:text-4xl lg:text-5xl font-black text-slate-900 mb-4 md:mb-6 leading-tight">
+                {focus.focus_text}
+              </h2>
+
+              <div className="space-y-3 md:space-y-4 bg-slate-50/50 p-4 md:p-6 rounded-2xl md:rounded-3xl border border-slate-100">
+                <h3 className="text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest">Neden Bu?</h3>
+                <p className="text-slate-600 text-base md:text-xl font-medium leading-relaxed italic">
+                  "{focus.reason}"
+                </p>
+              </div>
+
+              {focus.strategy && (
+                <div className="mt-4 space-y-3 md:space-y-4 bg-indigo-50/30 p-4 md:p-6 rounded-2xl md:rounded-3xl border border-indigo-100/50">
+                  <h3 className="text-[10px] md:text-xs font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2">
+                    <Sparkles size={12} /> Nasıl Yapmalı?
+                  </h3>
+                  <p className="text-indigo-900 text-sm md:text-lg font-bold leading-relaxed whitespace-pre-line">
+                    {focus.strategy}
+                  </p>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
+                {focus.motivation && (
+                  <div className="bg-gradient-to-br from-orange-50 to-orange-100/50 p-5 rounded-3xl border border-orange-100">
+                    <h3 className="text-[10px] font-black text-orange-400 uppercase tracking-widest flex items-center gap-2 mb-2">
+                      <Quote size={12} /> Günlük Motivasyon
+                    </h3>
+                    <p className="text-orange-900 text-sm md:text-base font-bold italic leading-relaxed">
+                      "{focus.motivation}"
+                    </p>
+                  </div>
+                )}
+
+                {focus.dirty_tricks && (
+                  <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-5 rounded-3xl border border-slate-700 shadow-xl">
+                    <h3 className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2 mb-2">
+                      <Zap size={12} className="fill-indigo-400" /> Kritik Kısayol
+                    </h3>
+                    <p className="text-white text-sm md:text-base font-bold leading-relaxed">
+                      {focus.dirty_tricks}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {focus.tools && Array.isArray(focus.tools) && focus.tools.length > 0 && (
+                <div className="mt-6 p-5 bg-white border border-slate-100 rounded-3xl shadow-sm">
+                  <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-3">
+                    <Wrench size={12} /> Önerilen Araçlar
+                  </h3>
+                  <div className="flex flex-wrap gap-2">
+                    {focus.tools.map((tool: string, idx: number) => (
+                      <span key={idx} className="px-3 py-1 bg-slate-100 text-slate-700 rounded-lg text-xs font-bold border border-slate-200">
+                        {tool}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-8 md:mt-10 flex flex-col sm:flex-row gap-3 md:gap-4">
+                {focus.is_completed ? (
+                  <div className="flex-1 flex flex-col gap-3">
+                    <div className="bg-green-50 text-green-600 py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg flex items-center justify-center gap-3 border-2 border-green-100">
+                      <CheckCircle2 size={24} />
+                      Bugünkü Görev Tamamlandı!
+                    </div>
+                    <button
+                      onClick={() => handleGenerateFocus()}
+                      disabled={generating}
+                      className="w-full bg-slate-900 text-white py-3 rounded-xl font-bold hover:bg-slate-800 transition-all flex items-center justify-center gap-2 text-sm"
+                    >
+                      {generating ? <Loader2 className="animate-spin" size={16} /> : <><Sparkles size={16} /> Yeni Bir Odak Belirle (Daha Fazlasını Yap)</>}
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {!isStarted ? (
+                      <button
+                        onClick={handleStartFocus}
+                        className="flex-[2] bg-slate-900 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg hover:bg-slate-800 transition-all shadow-xl flex items-center justify-center gap-3 active:scale-95"
+                      >
+                        <Sparkles size={20} className="md:w-6 md:h-6" />
+                        Başla
+                      </button>
+                    ) : (
+                      <button
+                        onClick={handleCompleteFocus}
+                        className="flex-[2] bg-indigo-600 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-200 flex items-center justify-center gap-3 active:scale-95"
+                      >
+                        <CheckCircle2 size={20} className="md:w-6 md:h-6" />
+                        Tamamlandı
+                      </button>
+                    )}
+                    
+                    {!profile?.hardcore_mode ? (
+                      <>
+                        <button
+                          onClick={handleSkipFocus}
+                          disabled={generating}
+                          className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                        >
+                          Yapmadım
+                        </button>
+                        <button
+                          onClick={() => setShowOverrideModal(true)}
+                          disabled={generating}
+                          className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                        >
+                          {generating ? <Loader2 className="animate-spin" size={18} /> : 'Değiştir'}
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl bg-red-50 border border-red-100 text-red-600 font-bold text-xs md:text-sm flex items-center justify-center text-center">
+                        Zor mod aktif. Görevden kaçamazsın.
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+          </motion.div>
+        ) : generating ? (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            className="bg-white rounded-[2rem] md:rounded-[2.5rem] shadow-2xl shadow-indigo-100 p-12 md:p-20 border border-indigo-50 flex flex-col items-center justify-center text-center space-y-6"
+          >
+            <div className="w-20 h-20 bg-indigo-50 rounded-3xl flex items-center justify-center text-indigo-600 animate-bounce">
+              <Sparkles size={40} />
+            </div>
+            <div className="space-y-2">
+              <h2 className="text-2xl md:text-3xl font-black text-slate-900">Günün Odağı Belirleniyor</h2>
+              <p className="text-slate-500 font-medium max-w-xs mx-auto">
+                {genStatus || 'AI görevlerini ve hedeflerini analiz ediyor...'}
+              </p>
+            </div>
+            <Loader2 className="animate-spin text-indigo-600" size={32} />
+          </motion.div>
+        ) : (
+          <div className="text-center p-8 md:p-16 bg-white rounded-[2rem] md:rounded-[2.5rem] border-2 border-dashed border-slate-200 shadow-sm">
+            <div className="w-16 h-16 md:w-20 md:h-20 bg-slate-50 rounded-2xl md:rounded-3xl flex items-center justify-center mx-auto mb-4 md:mb-6 shadow-inner">
+              <Target className="text-slate-300 md:w-8 md:h-8" size={28} />
+            </div>
+            <h3 className="text-xl md:text-2xl font-black text-slate-900">Karar Verme Sırası AI'da</h3>
+            <p className="text-slate-500 mt-2 md:mt-3 mb-8 md:mb-10 text-sm md:text-lg max-w-sm mx-auto">
+              Görevlerini ve hedeflerini analiz edip senin için en doğru kararı vereceğiz.
+            </p>
+            <button
+              onClick={() => handleGenerateFocus()}
+              disabled={generating}
+              className="w-full sm:w-auto bg-indigo-600 text-white px-8 md:px-10 py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 flex items-center justify-center gap-3 mx-auto active:scale-95 disabled:opacity-50"
+            >
+              <Sparkles size={20} className="md:w-6 md:h-6" /> 
+              Odağımı Belirle
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Feedback Modal */}
+      <AnimatePresence>
+        {showOverrideModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-slate-900/40 backdrop-blur-sm">
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-[2.5rem] md:rounded-[3rem] p-8 md:p-10 max-w-sm w-full shadow-2xl text-center space-y-6 md:space-y-8"
+            >
+              <div className="w-16 h-16 md:w-20 md:h-20 bg-amber-50 text-amber-500 rounded-2xl md:rounded-3xl flex items-center justify-center mx-auto">
+                <AlertCircle size={32} className="md:w-10 md:h-10" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-xl md:text-2xl font-black text-slate-900">Emin misin?</h3>
+                <p className="text-slate-500 text-sm md:text-base font-medium">Bu görev en yüksek etkiye sahip. Değiştirmek istediğine emin misin?</p>
+              </div>
+              <div className="grid gap-2 md:gap-3">
+                <button
+                  onClick={handleOverrideFocus}
+                  className="w-full py-3 md:py-4 bg-slate-900 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-800 active:scale-95"
+                >
+                  Evet, Değiştir
+                </button>
+                <button
+                  onClick={() => setShowOverrideModal(false)}
+                  className="w-full py-3 md:py-4 bg-slate-50 text-slate-600 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-100 active:scale-95"
+                >
+                  Vazgeç
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {showExcuseModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-slate-900/40 backdrop-blur-sm">
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-[2.5rem] md:rounded-[3rem] p-8 md:p-10 max-w-md w-full shadow-2xl text-center space-y-6"
+            >
+              <div className="w-16 h-16 md:w-20 md:h-20 bg-red-50 text-red-500 rounded-2xl md:rounded-3xl flex items-center justify-center mx-auto">
+                <AlertCircle size={32} className="md:w-10 md:h-10" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-xl md:text-2xl font-black text-slate-900">Neden Yapmadın?</h3>
+                <p className="text-slate-500 text-sm md:text-base font-medium">Kendine dürüst ol. Bahaneleri AI analiz edecek.</p>
+              </div>
+              
+              <textarea
+                value={excuseText}
+                onChange={(e) => setExcuseText(e.target.value)}
+                placeholder="Gerçek nedenini yaz..."
+                className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl p-4 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all resize-none h-24"
+              />
+
+              {excuseResponse && (
+                <motion.div 
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className={`p-4 rounded-2xl text-sm font-bold ${excuseResponse.is_excuse ? 'bg-red-50 text-red-700 border border-red-100' : 'bg-green-50 text-green-700 border border-green-100'}`}
+                >
+                  {excuseResponse.message}
+                </motion.div>
+              )}
+
+              <div className="grid gap-2 md:gap-3">
+                {!excuseResponse ? (
+                  <button
+                    onClick={handleExcuseCheck}
+                    disabled={checkingExcuse || !excuseText.trim()}
+                    className="w-full py-3 md:py-4 bg-slate-900 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-50"
+                  >
+                    {checkingExcuse ? <Loader2 className="animate-spin mx-auto" size={20} /> : 'Yüzleş'}
+                  </button>
+                ) : (
+                  <button
+                    onClick={confirmSkipFocus}
+                    className="w-full py-3 md:py-4 bg-red-600 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-red-700 active:scale-95"
+                  >
+                    Yine de Atla
+                  </button>
+                )}
+                <button
+                  onClick={() => {
+                    setShowExcuseModal(false);
+                    setExcuseResponse(null);
+                    setExcuseText('');
+                  }}
+                  className="w-full py-3 md:py-4 bg-slate-50 text-slate-600 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-100 active:scale-95"
+                >
+                  Geri Dön ve Yap
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {showFeedback && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 md:p-6 bg-slate-900/40 backdrop-blur-sm">
+            <motion.div 
+              initial={{ scale: 0.9, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.9, opacity: 0 }}
+              className="bg-white rounded-[2.5rem] md:rounded-[3rem] p-8 md:p-10 max-w-sm w-full shadow-2xl text-center space-y-6 md:space-y-8"
+            >
+              <div className="w-16 h-16 md:w-20 md:h-20 bg-green-50 text-green-500 rounded-2xl md:rounded-3xl flex items-center justify-center mx-auto">
+                <CheckCircle2 size={32} className="md:w-10 md:h-10" />
+              </div>
+              <div className="space-y-2">
+                <h3 className="text-xl md:text-2xl font-black text-slate-900">Harika İş!</h3>
+                <p className="text-slate-500 text-sm md:text-base font-medium">Bu görev senin için nasıldı?</p>
+              </div>
+              <div className="grid gap-2 md:gap-3">
+                {[
+                  { id: 'easy', label: 'Kolay', color: 'bg-green-50 text-green-600' },
+                  { id: 'normal', label: 'Normal', color: 'bg-indigo-50 text-indigo-600' },
+                  { id: 'hard', label: 'Zor', color: 'bg-red-50 text-red-600' }
+                ].map((opt) => (
+                  <button
+                    key={opt.id}
+                    onClick={() => handleFeedback(opt.id)}
+                    className={`w-full py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:scale-[1.02] active:scale-95 ${opt.color}`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <button 
+                onClick={() => setShowFeedback(false)}
+                className="text-slate-400 font-bold text-xs md:text-sm hover:text-slate-600"
+              >
+                Geç
+              </button>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

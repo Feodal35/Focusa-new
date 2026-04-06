@@ -1,0 +1,122 @@
+import { useState, useEffect } from 'react';
+import { focusService, analyticsService } from '../services/api';
+import { History, Calendar, CheckCircle2, XCircle, Loader2, Sparkles, BrainCircuit } from 'lucide-react';
+import { motion } from 'motion/react';
+
+export default function HistoryPage() {
+  const [history, setHistory] = useState<any[]>([]);
+  const [analytics, setAnalytics] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  const loadData = async () => {
+    try {
+      // Sync analytics first to ensure stats are up to date
+      await analyticsService.syncAnalytics();
+      
+      const [hRes, aRes] = await Promise.all([
+        focusService.getHistory(),
+        analyticsService.getAnalytics()
+      ]) as any[];
+      setHistory(hRes.data || []);
+      setAnalytics(aRes.data);
+    } catch (err) {
+      console.error("Error loading history data:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  if (loading) return (
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
+      <Loader2 className="animate-spin text-indigo-600" size={40} />
+      <p className="text-slate-400 font-medium">Geçmiş yükleniyor...</p>
+    </div>
+  );
+
+  return (
+    <div className="max-w-3xl mx-auto space-y-8 py-4">
+      <header className="space-y-2">
+        <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3">
+          <History className="text-indigo-600" />
+          Odak Geçmişi
+        </h1>
+        <p className="text-slate-500 font-medium">Geçmişteki kararların ve başarıların.</p>
+      </header>
+
+      {/* AI Learning Status */}
+      <div className="bg-slate-900 rounded-[2.5rem] p-8 md:p-10 text-white relative overflow-hidden">
+        <div className="absolute top-0 right-0 p-8 opacity-10">
+          <BrainCircuit size={120} />
+        </div>
+        <div className="relative z-10 space-y-6">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center">
+              <Sparkles size={20} />
+            </div>
+            <h2 className="text-xl font-black">AI Öğrenme Durumu</h2>
+          </div>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="space-y-1">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Kolay Bulunanlar</p>
+              <p className="text-2xl font-black">{analytics?.feedbackStats?.easy || 0}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Normal Bulunanlar</p>
+              <p className="text-2xl font-black">{analytics?.feedbackStats?.normal || 0}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Zor Bulunanlar</p>
+              <p className="text-2xl font-black">{analytics?.feedbackStats?.hard || 0}</p>
+            </div>
+          </div>
+          <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
+            <p className="text-sm font-medium text-slate-300 italic">
+              "AI, zorluk geri bildirimlerine göre görevlerin sertlik derecesini otomatik olarak ayarlıyor. {analytics?.feedbackStats?.easy > 3 ? 'Çok fazla kolay görev bildirdin, AI yakında vites yükseltecek.' : 'Şu an dengeli bir öğrenme sürecindeyiz.'}"
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4">
+        {history.length > 0 ? (
+          history.map((item, idx) => (
+            <motion.div
+              key={item.id || idx}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: idx * 0.05 }}
+              className="bg-white p-8 rounded-[2rem] border border-slate-100 shadow-sm flex items-start gap-6 hover:shadow-md transition-shadow"
+            >
+              <div className={`w-14 h-14 rounded-2xl flex items-center justify-center flex-shrink-0 ${item.is_completed ? 'bg-green-50 text-green-500' : 'bg-slate-50 text-slate-300'}`}>
+                {item.is_completed ? <CheckCircle2 size={28} /> : <Calendar size={28} />}
+              </div>
+              
+              <div className="flex-1 space-y-2">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-black text-slate-400 uppercase tracking-widest">
+                    {new Date(item.created_at).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                  </p>
+                  {item.is_completed ? (
+                    <span className="text-[10px] font-black bg-green-100 text-green-600 px-2 py-1 rounded-md uppercase tracking-tighter">Tamamlandı</span>
+                  ) : (
+                    <span className="text-[10px] font-black bg-slate-100 text-slate-400 px-2 py-1 rounded-md uppercase tracking-tighter">Atlandı</span>
+                  )}
+                </div>
+                <h3 className="text-xl font-black text-slate-900 leading-tight">{item.focus_text}</h3>
+                <p className="text-slate-500 font-medium italic">"{item.reason}"</p>
+              </div>
+            </motion.div>
+          ))
+        ) : (
+          <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed border-slate-100">
+            <p className="text-slate-400 font-bold">Henüz bir geçmiş kaydı yok.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
