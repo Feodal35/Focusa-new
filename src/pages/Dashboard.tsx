@@ -112,6 +112,8 @@ export default function Dashboard() {
         }
       } else if (profileRes?.data?.onboarded) {
         handleGenerateFocus(profileRes.data, analyticsRes?.data, settingsRes?.data);
+      } else if (profileRes?.error) {
+        toast.error("Veritabanı bağlantısı kurulamadı. Lütfen internetinizi ve API anahtarlarınızı kontrol edin.");
       }
     } catch (err) {
       console.error("Error loading dashboard data:", err);
@@ -217,6 +219,8 @@ export default function Dashboard() {
       setIsStarted(false);
     } catch (err: any) {
       console.error("Focus generation error:", err);
+      setGenStatus('AI şu an meşgul veya anahtar eksik. Lütfen tekrar deneyin.');
+      toast.error("AI odak belirleyemedi. Lütfen internetinizi ve API anahtarlarınızı kontrol edin.");
     } finally {
       generatingRef.current = false;
       setGenerating(false);

@@ -5,9 +5,10 @@ let genAIInstance: GoogleGenAI | null = null;
 
 function getGenAI() {
   if (!genAIInstance) {
-    const apiKey = process.env.GEMINI_API_KEY;
+    // Check both process.env (AI Studio) and import.meta.env (Netlify/Vite)
+    const apiKey = (typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : null) || import.meta.env.VITE_GEMINI_API_KEY;
     if (!apiKey) {
-      console.error("GEMINI_API_KEY is missing from environment");
+      console.error("GEMINI_API_KEY / VITE_GEMINI_API_KEY is missing from environment");
     }
     genAIInstance = new GoogleGenAI({ apiKey: apiKey || "" });
   }

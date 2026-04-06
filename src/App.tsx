@@ -27,6 +27,7 @@ export default function App() {
     // Fallback to your specific project URL if env var is missing
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fccvlqqcobhtdkiovpny.supabase.co';
     const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const geminiKey = (typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : null) || import.meta.env.VITE_GEMINI_API_KEY;
 
     const isValidUrl = (url: string | undefined) => {
       if (!url) return false;
@@ -38,8 +39,8 @@ export default function App() {
       }
     };
 
-    if (!isValidUrl(supabaseUrl) || !supabaseAnonKey || supabaseAnonKey === 'your_supabase_anon_key') {
-      setConfigError('Supabase yapılandırması eksik veya geçersiz. Lütfen Ayarlar menüsünden geçerli bir VITE_SUPABASE_URL (http/https ile başlayan) ve VITE_SUPABASE_ANON_KEY değerlerini girin.');
+    if (!isValidUrl(supabaseUrl) || !supabaseAnonKey || supabaseAnonKey === 'your_supabase_anon_key' || !geminiKey) {
+      setConfigError('Yapılandırma eksik. Lütfen Netlify/Ayarlar menüsünden VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY ve VITE_GEMINI_API_KEY değerlerini girin.');
       setLoading(false);
       return;
     }

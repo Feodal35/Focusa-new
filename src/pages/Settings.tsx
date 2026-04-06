@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { settingsService, profileService, analyticsService } from '../services/api';
-import { BrainCircuit, Check, Loader2, Sparkles, User, Shield, Heart, Zap, Skull, RefreshCw, Database, Trash2 } from 'lucide-react';
+import { BrainCircuit, Check, Loader2, Sparkles, User, Shield, Heart, Zap, Skull, RefreshCw, Database, Trash2, AlertCircle } from 'lucide-react';
 import { motion } from 'motion/react';
 import { toast } from 'react-hot-toast';
 
@@ -208,6 +208,46 @@ export default function Settings() {
         </header>
 
         <div className="grid gap-4">
+          <div className="p-6 rounded-[2rem] border-2 border-slate-100 bg-white space-y-4">
+            <h3 className="font-black text-lg text-slate-900 flex items-center gap-2">
+              <Database size={20} className="text-indigo-600" />
+              Bağlantı Durumu
+            </h3>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50">
+                <span className="text-sm font-bold text-slate-600">Veritabanı (Supabase)</span>
+                <div className="flex items-center gap-2">
+                  {import.meta.env.VITE_SUPABASE_ANON_KEY ? (
+                    <span className="flex items-center gap-1 text-xs font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg">
+                      <Check size={12} /> YAPILANDIRILDI
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-xs font-black text-red-600 bg-red-50 px-2 py-1 rounded-lg">
+                      <AlertCircle size={12} /> EKSİK
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center justify-between p-3 rounded-2xl bg-slate-50">
+                <span className="text-sm font-bold text-slate-600">AI Zekası (Gemini)</span>
+                <div className="flex items-center gap-2">
+                  {((typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : null) || import.meta.env.VITE_GEMINI_API_KEY) ? (
+                    <span className="flex items-center gap-1 text-xs font-black text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg">
+                      <Check size={12} /> YAPILANDIRILDI
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 text-xs font-black text-red-600 bg-red-50 px-2 py-1 rounded-lg">
+                      <AlertCircle size={12} /> EKSİK
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+            <p className="text-[10px] text-slate-400 font-medium leading-tight">
+              * Eğer "EKSİK" görünüyorsa, Netlify panelinden Environment Variables (Ortam Değişkenleri) ayarlarını yapmanız gerekir.
+            </p>
+          </div>
+
           <button
             onClick={async () => {
               setSaving(true);
