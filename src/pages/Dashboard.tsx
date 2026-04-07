@@ -1,11 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { focusService, taskService, goalService, streakService, analyticsService, feedbackService, profileService, settingsService, overrideService, statsService } from '../services/api';
 import { aiService } from '../services/aiService';
-import { Target, Sparkles, CheckCircle2, Loader2, Flame, BarChart3, AlertCircle, X, Quote, Zap, Wrench, RefreshCw } from 'lucide-react';
+import { Target, Sparkles, CheckCircle2, Loader2, Flame, BarChart3, AlertCircle, X, Quote, Zap, Wrench, RefreshCw, Lock, Users, Trophy, UserPlus } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Dashboard() {
+  const { t, language } = useLanguage();
   const [focus, setFocus] = useState<any>(null);
   const [streak, setStreak] = useState<any>(null);
   const [analytics, setAnalytics] = useState<any>(null);
@@ -64,12 +66,6 @@ export default function Dashboard() {
         analyticsService.getWeeklyAnalytics()
       ]) as any[];
       
-      console.log("Dashboard data loaded:", {
-        focus: focusRes?.data,
-        streak: streakRes?.data,
-        analytics: analyticsRes?.data,
-        weekly: weeklyRes?.data
-      });
       const getLocalDateStr = (date: Date) => {
         const offset = date.getTimezoneOffset();
         const adjustedDate = new Date(date.getTime() - (offset * 60 * 1000));
@@ -113,7 +109,7 @@ export default function Dashboard() {
       } else if (profileRes?.data?.onboarded) {
         handleGenerateFocus(profileRes.data, analyticsRes?.data, settingsRes?.data);
       } else if (profileRes?.error) {
-        toast.error("Veritabanı bağlantısı kurulamadı. Lütfen internetinizi ve API anahtarlarınızı kontrol edin.");
+        toast.error(t('error_db_connection'));
       }
     } catch (err) {
       console.error("Error loading dashboard data:", err);
@@ -127,7 +123,7 @@ export default function Dashboard() {
     if (generatingRef.current) return;
     generatingRef.current = true;
     setGenerating(true);
-    setGenStatus('Görevleriniz analiz ediliyor...');
+    setGenStatus(t('dash_gen_status_analyzing'));
     try {
       const [tasksRes, goalsRes, historyRes] = await Promise.all([
         taskService.getTasks(),
@@ -139,7 +135,7 @@ export default function Dashboard() {
       const goals = (goalsRes?.data || []).map((g: any) => g.title);
       const history = historyRes?.data || [];
 
-      setGenStatus('AI senin için en sert kararı veriyor...');
+      setGenStatus(t('dash_gen_status_ai_deciding'));
       
       // Reset any existing started task for this user to maintain single focus
       try {
@@ -158,7 +154,8 @@ export default function Dashboard() {
         history,
         currentAnalytics?.feedbackStats || analytics?.feedbackStats,
         currentAnalytics?.currentStreak || analytics?.currentStreak,
-        currentSettings?.personality_type || settings?.personality_type
+        currentSettings?.personality_type || settings?.personality_type,
+        language
       );
       
       if (result.focus.includes("Error")) {
@@ -213,14 +210,14 @@ export default function Dashboard() {
         }
       }
 
-      setGenStatus('Karar kaydediliyor...');
+      setGenStatus(t('dash_gen_status_saving'));
       const { data } = await focusService.saveFocus(result.focus, result.reason, cleanFinalTaskId, result.strategy, result.motivation, result.dirtyTricks, result.tools) as any;
       setFocus({ ...data, task_id: cleanFinalTaskId });
       setIsStarted(false);
     } catch (err: any) {
       console.error("Focus generation error:", err);
-      setGenStatus('AI şu an meşgul veya anahtar eksik. Lütfen tekrar deneyin.');
-      toast.error("AI odak belirleyemedi. Lütfen internetinizi ve API anahtarlarınızı kontrol edin.");
+      setGenStatus(t('error_ai_busy'));
+      toast.error(t('error_ai_focus'));
     } finally {
       generatingRef.current = false;
       setGenerating(false);
@@ -313,7 +310,7 @@ export default function Dashboard() {
       setIsStarted(true);
     } catch (err) {
       console.error("Error starting focus:", err);
-      toast.error("Odak başlatılamadı. Lütfen internet bağlantınızı kontrol edin.");
+      toast.error(t('error_start_focus'));
     }
   };
 
@@ -321,7 +318,7 @@ export default function Dashboard() {
     if (!excuseText.trim()) return;
     setCheckingExcuse(true);
     try {
-      const res = await aiService.checkExcuse(excuseText) as any;
+      const res = await aiService.checkExcuse(excuseText, language) as any;
       setExcuseResponse(res.data);
     } catch (err) {
       console.error("Error checking excuse:", err);
@@ -332,7 +329,13 @@ export default function Dashboard() {
 
   const handleSkipFocus = async () => {
     if (profile?.hardcore_mode) return; // Hardcore mode prevents skipping
-    setShowExcuseModal(true);
+    
+    if ((analytics?.level || 1) >= 6) {
+      setShowExcuseModal(true);
+    } else {
+      // Simple skip for lower levels
+      confirmSkipFocus();
+    }
   };
 
   const confirmSkipFocus = async () => {
@@ -397,7 +400,7 @@ export default function Dashboard() {
   if (loading) return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4 px-6">
       <Loader2 className="animate-spin text-indigo-600" size={40} />
-      <p className="text-slate-400 font-medium animate-pulse text-center">Veriler yükleniyor...</p>
+      <p className="text-slate-400 font-medium animate-pulse text-center">{t('common_loading')}</p>
     </div>
   );
 
@@ -405,22 +408,67 @@ export default function Dashboard() {
     <div className="max-w-2xl mx-auto space-y-6 md:space-y-8 py-4 px-4 md:px-0">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">Bugün Ne Yapıyoruz?</h1>
-          <p className="text-slate-500 font-medium text-sm md:text-lg">AI senin için en kritik adımı seçti.</p>
+          <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">{t('dash_title')}</h1>
+          <p className="text-slate-500 font-medium text-sm md:text-lg">{t('dash_subtitle')}</p>
         </div>
-        <div className="flex items-center gap-3 bg-white px-6 py-3 rounded-2xl border border-slate-100 shadow-sm self-start md:self-center">
-          <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black">
-            {analytics?.level || Math.floor((analytics?.total_completed || 0) / 10) + 1}
+        <div className="flex flex-col gap-3 bg-white px-6 py-4 rounded-2xl border border-slate-100 shadow-sm self-start md:self-center min-w-[240px]">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white font-black shadow-lg shadow-indigo-200">
+              {analytics?.level || 1}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('dash_level')}</p>
+              <p className="text-sm font-bold text-slate-900 truncate">
+                {
+                  (analytics?.level || 1) === 1 ? 'Focus Novice' : 
+                  (analytics?.level || 1) === 2 ? 'Focus Apprentice' :
+                  (analytics?.level || 1) === 3 ? 'Focus Adept' :
+                  (analytics?.level || 1) === 4 ? 'Focus Specialist' :
+                  (analytics?.level || 1) === 5 ? 'Focus Professional' :
+                  (analytics?.level || 1) === 6 ? 'Focus Expert' :
+                  (analytics?.level || 1) === 7 ? 'Focus Master' :
+                  (analytics?.level || 1) === 8 ? 'Focus Grandmaster' :
+                  (analytics?.level || 1) === 9 ? 'Focus Legend' : 'Focus God'
+                }
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Seviye</p>
-            <p className="text-sm font-bold text-slate-900">
-              {analytics?.total_completed || 0} Görev • {
-                (analytics?.level || 1) === 1 ? 'Focus Novice' : 
-                (analytics?.level || 1) === 2 ? 'Focus Apprentice' :
-                (analytics?.level || 1) === 3 ? 'Focus Master' : 'Focus Legend'
-              }
-            </p>
+          <div className="space-y-1.5">
+            <div className="flex justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest">
+              <span>XP: {analytics?.experience || 0}</span>
+              <span>
+                {
+                  (analytics?.level || 1) === 1 ? '100' :
+                  (analytics?.level || 1) === 2 ? '250' :
+                  (analytics?.level || 1) === 3 ? '500' :
+                  (analytics?.level || 1) === 4 ? '1000' :
+                  (analytics?.level || 1) === 5 ? '2000' :
+                  (analytics?.level || 1) === 6 ? '4000' :
+                  (analytics?.level || 1) === 7 ? '8000' :
+                  (analytics?.level || 1) === 8 ? '15000' :
+                  (analytics?.level || 1) === 9 ? '30000' : 'MAX'
+                } XP
+              </span>
+            </div>
+            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <motion.div 
+                initial={{ width: 0 }}
+                animate={{ 
+                  width: `${Math.min(100, ((analytics?.experience || 0) / (
+                    (analytics?.level || 1) === 1 ? 100 :
+                    (analytics?.level || 1) === 2 ? 250 :
+                    (analytics?.level || 1) === 3 ? 500 :
+                    (analytics?.level || 1) === 4 ? 1000 :
+                    (analytics?.level || 1) === 5 ? 2000 :
+                    (analytics?.level || 1) === 6 ? 4000 :
+                    (analytics?.level || 1) === 7 ? 8000 :
+                    (analytics?.level || 1) === 8 ? 15000 :
+                    (analytics?.level || 1) === 9 ? 30000 : 30000
+                  )) * 100)}%` 
+                }}
+                className="h-full bg-indigo-600 rounded-full"
+              />
+            </div>
           </div>
         </div>
       </div>
@@ -434,12 +482,14 @@ export default function Dashboard() {
         >
           <div className="bg-amber-50 border border-amber-100 p-4 rounded-2xl flex items-center gap-3 text-amber-700">
             <AlertCircle size={20} className="flex-shrink-0" />
-            <p className="text-sm font-bold">Bugünkü görevini henüz tamamlamadın!</p>
+            <p className="text-sm font-bold">{t('dash_not_completed_banner')}</p>
           </div>
           {(analytics?.currentStreak || 0) > 0 && (
             <div className="bg-red-50 border border-red-100 p-4 rounded-2xl flex items-center gap-3 text-red-700">
               <Flame size={20} className="flex-shrink-0 animate-pulse" />
-              <p className="text-sm font-bold">⚠️ Bugün yapmazsan {analytics.currentStreak} günlük serin sıfırlanacak!</p>
+              <p className="text-sm font-bold">
+                {t('dash_streak_reset_warning')}
+              </p>
             </div>
           )}
         </motion.div>
@@ -452,8 +502,8 @@ export default function Dashboard() {
             <Flame size={20} className="md:w-6 md:h-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">Seri</p>
-            <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.current_streak || streak?.current_streak || 0} Gün</p>
+            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">{t('dash_streak')}</p>
+            <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.current_streak || streak?.current_streak || 0} {t('dash_days_count')}</p>
           </div>
         </div>
         <div className="bg-white p-4 md:p-6 rounded-[1.5rem] md:rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-3 md:gap-4">
@@ -461,7 +511,7 @@ export default function Dashboard() {
             <BarChart3 size={20} className="md:w-6 md:h-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">Toplam</p>
+            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">{t('dash_total')}</p>
             <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.total_completed || 0}</p>
           </div>
         </div>
@@ -470,7 +520,7 @@ export default function Dashboard() {
             <CheckCircle2 size={20} className="md:w-6 md:h-6" />
           </div>
           <div className="min-w-0">
-            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">Bu Hafta</p>
+            <p className="text-[9px] md:text-[10px] font-black text-slate-400 uppercase tracking-widest truncate">{t('dash_this_week')}</p>
             <p className="text-lg md:text-xl font-black text-slate-900 truncate">{analytics?.weekly_completed || 0}</p>
           </div>
         </div>
@@ -478,22 +528,32 @@ export default function Dashboard() {
 
       {/* Realtime Pressure & Weekly Chart */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {realtimeStats && (
+        {realtimeStats && (analytics?.level || 1) >= 4 ? (
           <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 rounded-[2rem] border border-slate-700 shadow-xl text-white">
             <div className="flex items-center gap-2 mb-4">
               <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
-              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Canlı Baskı</h3>
+              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">{language === 'tr' ? 'Canlı Baskı' : 'Live Pressure'}</h3>
             </div>
             <div className="space-y-4">
               <div>
                 <p className="text-3xl font-black">{realtimeStats.active_users}</p>
-                <p className="text-sm font-medium text-slate-400">kişi şu an görevini yapıyor</p>
+                <p className="text-sm font-medium text-slate-400">{t('dash_active_users_msg')}</p>
               </div>
               <div className="h-px w-full bg-slate-700/50"></div>
               <div>
                 <p className="text-3xl font-black text-green-400">%{realtimeStats.completion_rate}</p>
-                <p className="text-sm font-medium text-slate-400">bugün görevini tamamladı</p>
+                <p className="text-sm font-medium text-slate-400">{t('dash_completion_rate_msg')}</p>
               </div>
+            </div>
+          </div>
+        ) : (analytics?.level || 1) < 4 && (
+          <div className="bg-slate-50 p-6 rounded-[2rem] border border-dashed border-slate-200 flex flex-col items-center justify-center text-center space-y-3">
+            <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-300 shadow-sm">
+              <Lock size={24} />
+            </div>
+            <div>
+              <p className="text-sm font-black text-slate-900">{language === 'tr' ? 'Canlı İstatistikler Kilitli' : 'Live Stats Locked'}</p>
+              <p className="text-xs font-bold text-slate-400">{language === 'tr' ? 'Level 4 olunca açılır' : 'Unlocks at Level 4'}</p>
             </div>
           </div>
         )}
@@ -504,12 +564,12 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-6 relative z-10">
             <div className="flex items-center gap-2">
               <div className="w-1.5 h-4 bg-indigo-600 rounded-full"></div>
-              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">Haftalık İlerleme</h3>
+              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">{t('dash_weekly_progress')}</h3>
             </div>
             <button 
               onClick={() => loadData(true)}
               className="p-1.5 text-slate-300 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-all"
-              title="Senkronize Et"
+              title={t('dash_sync_button')}
             >
               <RefreshCw size={14} className={syncing ? 'animate-spin' : ''} />
             </button>
@@ -554,20 +614,83 @@ export default function Dashboard() {
 
           <div className="grid grid-cols-2 gap-3 relative z-10">
             <div className="bg-green-50/50 p-3 rounded-2xl border border-green-100/50 flex flex-col items-center justify-center transition-colors hover:bg-green-50">
-              <span className="text-[9px] font-black text-green-600/60 uppercase tracking-widest mb-0.5">Başarı</span>
+              <span className="text-[9px] font-black text-green-600/60 uppercase tracking-widest mb-0.5">{t('dash_success_label')}</span>
               <div className="flex items-baseline gap-1">
                 <span className="text-2xl font-black text-green-600">{weeklyAnalytics?.completed_days || 0}</span>
-                <span className="text-[10px] font-bold text-green-600/40">GÜN</span>
+                <span className="text-[10px] font-bold text-green-600/40">{t('dash_days_label')}</span>
               </div>
             </div>
             <div className="bg-red-50/50 p-3 rounded-2xl border border-red-100/50 flex flex-col items-center justify-center transition-colors hover:bg-red-50">
-              <span className="text-[9px] font-black text-red-600/60 uppercase tracking-widest mb-0.5">Kayıp</span>
+              <span className="text-[9px] font-black text-red-600/60 uppercase tracking-widest mb-0.5">{t('dash_missed_label')}</span>
               <div className="flex items-baseline gap-1">
                 <span className="text-2xl font-black text-red-500">{weeklyAnalytics?.missed_days || 0}</span>
-                <span className="text-[10px] font-bold text-red-500/40">GÜN</span>
+                <span className="text-[10px] font-bold text-red-500/40">{t('dash_days_label')}</span>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Social System (Progressive) */}
+      <div className="bg-white p-6 md:p-8 rounded-[2.5rem] border border-slate-100 shadow-sm space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center text-indigo-600">
+              <Users size={20} />
+            </div>
+            <div>
+              <h3 className="text-lg font-black text-slate-900">{t('social_title')}</h3>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Level 5+</p>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Friend Invite (Level 5+) */}
+          {(analytics?.level || 1) >= 5 ? (
+            <button className="p-6 rounded-3xl bg-slate-50 border border-slate-100 hover:bg-slate-100 transition-all flex flex-col items-center text-center space-y-3 group">
+              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-indigo-600 shadow-sm group-hover:scale-110 transition-transform">
+                <UserPlus size={24} />
+              </div>
+              <div>
+                <p className="text-sm font-black text-slate-900">{t('social_invite_button')}</p>
+                <p className="text-xs font-medium text-slate-500">{language === 'tr' ? 'Birlikte odaklanın' : 'Focus together'}</p>
+              </div>
+            </button>
+          ) : (
+            <div className="p-6 rounded-3xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center text-center space-y-3 opacity-60">
+              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-300 shadow-sm">
+                <Lock size={24} />
+              </div>
+              <div>
+                <p className="text-sm font-black text-slate-400">{t('social_friends_locked')}</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t('social_friends_unlock')}</p>
+              </div>
+            </div>
+          )}
+
+          {/* Challenges (Level 7+) */}
+          {(analytics?.level || 1) >= 7 ? (
+            <button className="p-6 rounded-3xl bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 transition-all flex flex-col items-center text-center space-y-3 group">
+              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-indigo-600 shadow-sm group-hover:scale-110 transition-transform">
+                <Trophy size={24} />
+              </div>
+              <div>
+                <p className="text-sm font-black text-indigo-900">{t('social_challenge_button')}</p>
+                <p className="text-xs font-medium text-indigo-600">{t('social_active_challenges')}: 0</p>
+              </div>
+            </button>
+          ) : (
+            <div className="p-6 rounded-3xl bg-slate-50 border border-dashed border-slate-200 flex flex-col items-center text-center space-y-3 opacity-60">
+              <div className="w-12 h-12 bg-white rounded-2xl flex items-center justify-center text-slate-300 shadow-sm">
+                <Lock size={24} />
+              </div>
+              <div>
+                <p className="text-sm font-black text-slate-400">{t('social_challenges_locked')}</p>
+                <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t('social_challenges_unlock')}</p>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -585,7 +708,7 @@ export default function Dashboard() {
             <div className="relative z-10">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-indigo-50 text-indigo-600 rounded-full text-[10px] md:text-xs font-bold mb-4 md:mb-6 uppercase tracking-wider">
                 <Sparkles size={14} />
-                AI Önerisi
+                {t('dash_ai_suggestion')}
               </div>
 
               <h2 className="text-2xl md:text-4xl lg:text-5xl font-black text-slate-900 mb-4 md:mb-6 leading-tight">
@@ -593,7 +716,7 @@ export default function Dashboard() {
               </h2>
 
               <div className="space-y-3 md:space-y-4 bg-slate-50/50 p-4 md:p-6 rounded-2xl md:rounded-3xl border border-slate-100">
-                <h3 className="text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest">Neden Bu?</h3>
+                <h3 className="text-[10px] md:text-xs font-black text-slate-400 uppercase tracking-widest">{t('dash_why_this')}</h3>
                 <p className="text-slate-600 text-base md:text-xl font-medium leading-relaxed italic">
                   "{focus.reason}"
                 </p>
@@ -602,7 +725,7 @@ export default function Dashboard() {
               {focus.strategy && (
                 <div className="mt-4 space-y-3 md:space-y-4 bg-indigo-50/30 p-4 md:p-6 rounded-2xl md:rounded-3xl border border-indigo-100/50">
                   <h3 className="text-[10px] md:text-xs font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2">
-                    <Sparkles size={12} /> Nasıl Yapmalı?
+                    <Sparkles size={12} /> {t('dash_how_to')}
                   </h3>
                   <p className="text-indigo-900 text-sm md:text-lg font-bold leading-relaxed whitespace-pre-line">
                     {focus.strategy}
@@ -614,7 +737,7 @@ export default function Dashboard() {
                 {focus.motivation && (
                   <div className="bg-gradient-to-br from-orange-50 to-orange-100/50 p-5 rounded-3xl border border-orange-100">
                     <h3 className="text-[10px] font-black text-orange-400 uppercase tracking-widest flex items-center gap-2 mb-2">
-                      <Quote size={12} /> Günlük Motivasyon
+                      <Quote size={12} /> {t('dash_daily_motivation')}
                     </h3>
                     <p className="text-orange-900 text-sm md:text-base font-bold italic leading-relaxed">
                       "{focus.motivation}"
@@ -625,7 +748,7 @@ export default function Dashboard() {
                 {focus.dirty_tricks && (
                   <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-5 rounded-3xl border border-slate-700 shadow-xl">
                     <h3 className="text-[10px] font-black text-indigo-400 uppercase tracking-widest flex items-center gap-2 mb-2">
-                      <Zap size={12} className="fill-indigo-400" /> Kritik Kısayol
+                      <Zap size={12} className="fill-indigo-400" /> {t('dash_critical_shortcut')}
                     </h3>
                     <p className="text-white text-sm md:text-base font-bold leading-relaxed">
                       {focus.dirty_tricks}
@@ -637,7 +760,7 @@ export default function Dashboard() {
               {focus.tools && Array.isArray(focus.tools) && focus.tools.length > 0 && (
                 <div className="mt-6 p-5 bg-white border border-slate-100 rounded-3xl shadow-sm">
                   <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest flex items-center gap-2 mb-3">
-                    <Wrench size={12} /> Önerilen Araçlar
+                    <Wrench size={12} /> {t('dash_suggested_tools')}
                   </h3>
                   <div className="flex flex-wrap gap-2">
                     {focus.tools.map((tool: string, idx: number) => (
@@ -654,14 +777,14 @@ export default function Dashboard() {
                   <div className="flex-1 flex flex-col gap-3">
                     <div className="bg-green-50 text-green-600 py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg flex items-center justify-center gap-3 border-2 border-green-100">
                       <CheckCircle2 size={24} />
-                      Bugünkü Görev Tamamlandı!
+                      {t('dash_completed_title')}
                     </div>
                     <button
                       onClick={() => handleGenerateFocus()}
                       disabled={generating}
                       className="w-full bg-slate-900 text-white py-3 rounded-xl font-bold hover:bg-slate-800 transition-all flex items-center justify-center gap-2 text-sm"
                     >
-                      {generating ? <Loader2 className="animate-spin" size={16} /> : <><Sparkles size={16} /> Yeni Bir Odak Belirle (Daha Fazlasını Yap)</>}
+                      {generating ? <Loader2 className="animate-spin" size={16} /> : <><Sparkles size={16} /> {t('dash_new_focus_button')}</>}
                     </button>
                   </div>
                 ) : (
@@ -672,7 +795,7 @@ export default function Dashboard() {
                         className="flex-[2] bg-slate-900 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg hover:bg-slate-800 transition-all shadow-xl flex items-center justify-center gap-3 active:scale-95"
                       >
                         <Sparkles size={20} className="md:w-6 md:h-6" />
-                        Başla
+                        {t('dash_start_button')}
                       </button>
                     ) : (
                       <button
@@ -680,7 +803,7 @@ export default function Dashboard() {
                         className="flex-[2] bg-indigo-600 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-200 flex items-center justify-center gap-3 active:scale-95"
                       >
                         <CheckCircle2 size={20} className="md:w-6 md:h-6" />
-                        Tamamlandı
+                        {t('dash_complete_button')}
                       </button>
                     )}
                     
@@ -691,19 +814,19 @@ export default function Dashboard() {
                           disabled={generating}
                           className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
                         >
-                          Yapmadım
+                          {t('dash_didnt_do')}
                         </button>
                         <button
                           onClick={() => setShowOverrideModal(true)}
                           disabled={generating}
                           className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
                         >
-                          {generating ? <Loader2 className="animate-spin" size={18} /> : 'Değiştir'}
+                          {generating ? <Loader2 className="animate-spin" size={18} /> : t('dash_change')}
                         </button>
                       </>
                     ) : (
                       <div className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl bg-red-50 border border-red-100 text-red-600 font-bold text-xs md:text-sm flex items-center justify-center text-center">
-                        Zor mod aktif. Görevden kaçamazsın.
+                        {t('dash_hard_mode_active_msg')}
                       </div>
                     )}
                   </>
@@ -721,9 +844,9 @@ export default function Dashboard() {
               <Sparkles size={40} />
             </div>
             <div className="space-y-2">
-              <h2 className="text-2xl md:text-3xl font-black text-slate-900">Günün Odağı Belirleniyor</h2>
+              <h2 className="text-2xl md:text-3xl font-black text-slate-900">{t('dash_setting_focus_title')}</h2>
               <p className="text-slate-500 font-medium max-w-xs mx-auto">
-                {genStatus || 'AI görevlerini ve hedeflerini analiz ediyor...'}
+                {genStatus || t('dash_ai_analyzing_msg')}
               </p>
             </div>
             <Loader2 className="animate-spin text-indigo-600" size={32} />
@@ -733,9 +856,9 @@ export default function Dashboard() {
             <div className="w-16 h-16 md:w-20 md:h-20 bg-slate-50 rounded-2xl md:rounded-3xl flex items-center justify-center mx-auto mb-4 md:mb-6 shadow-inner">
               <Target className="text-slate-300 md:w-8 md:h-8" size={28} />
             </div>
-            <h3 className="text-xl md:text-2xl font-black text-slate-900">Karar Verme Sırası AI'da</h3>
+            <h3 className="text-xl md:text-2xl font-black text-slate-900">{t('dash_ai_turn_title')}</h3>
             <p className="text-slate-500 mt-2 md:mt-3 mb-8 md:mb-10 text-sm md:text-lg max-w-sm mx-auto">
-              Görevlerini ve hedeflerini analiz edip senin için en doğru kararı vereceğiz.
+              {t('dash_ai_turn_msg')}
             </p>
             <button
               onClick={() => handleGenerateFocus()}
@@ -743,7 +866,7 @@ export default function Dashboard() {
               className="w-full sm:w-auto bg-indigo-600 text-white px-8 md:px-10 py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-xl hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 flex items-center justify-center gap-3 mx-auto active:scale-95 disabled:opacity-50"
             >
               <Sparkles size={20} className="md:w-6 md:h-6" /> 
-              Odağımı Belirle
+              {t('dash_set_my_focus_button')}
             </button>
           </div>
         )}
@@ -763,21 +886,21 @@ export default function Dashboard() {
                 <AlertCircle size={32} className="md:w-10 md:h-10" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl md:text-2xl font-black text-slate-900">Emin misin?</h3>
-                <p className="text-slate-500 text-sm md:text-base font-medium">Bu görev en yüksek etkiye sahip. Değiştirmek istediğine emin misin?</p>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900">{t('dash_are_you_sure')}</h3>
+                <p className="text-slate-500 text-sm md:text-base font-medium">{t('dash_override_msg')}</p>
               </div>
               <div className="grid gap-2 md:gap-3">
                 <button
                   onClick={handleOverrideFocus}
                   className="w-full py-3 md:py-4 bg-slate-900 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-800 active:scale-95"
                 >
-                  Evet, Değiştir
+                  {t('dash_yes_change')}
                 </button>
                 <button
                   onClick={() => setShowOverrideModal(false)}
                   className="w-full py-3 md:py-4 bg-slate-50 text-slate-600 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-100 active:scale-95"
                 >
-                  Vazgeç
+                  {t('common_cancel')}
                 </button>
               </div>
             </motion.div>
@@ -796,14 +919,14 @@ export default function Dashboard() {
                 <AlertCircle size={32} className="md:w-10 md:h-10" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl md:text-2xl font-black text-slate-900">Neden Yapmadın?</h3>
-                <p className="text-slate-500 text-sm md:text-base font-medium">Kendine dürüst ol. Bahaneleri AI analiz edecek.</p>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900">{t('dash_why_didnt_do')}</h3>
+                <p className="text-slate-500 text-sm md:text-base font-medium">{t('dash_be_honest_msg')}</p>
               </div>
               
               <textarea
                 value={excuseText}
                 onChange={(e) => setExcuseText(e.target.value)}
-                placeholder="Gerçek nedenini yaz..."
+                placeholder={t('dash_write_real_reason')}
                 className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl p-4 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all resize-none h-24"
               />
 
@@ -824,14 +947,14 @@ export default function Dashboard() {
                     disabled={checkingExcuse || !excuseText.trim()}
                     className="w-full py-3 md:py-4 bg-slate-900 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-800 active:scale-95 disabled:opacity-50"
                   >
-                    {checkingExcuse ? <Loader2 className="animate-spin mx-auto" size={20} /> : 'Yüzleş'}
+                    {checkingExcuse ? <Loader2 className="animate-spin mx-auto" size={20} /> : t('dash_face_it')}
                   </button>
                 ) : (
                   <button
                     onClick={confirmSkipFocus}
                     className="w-full py-3 md:py-4 bg-red-600 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-red-700 active:scale-95"
                   >
-                    Yine de Atla
+                    {t('dash_skip_anyway')}
                   </button>
                 )}
                 <button
@@ -842,7 +965,7 @@ export default function Dashboard() {
                   }}
                   className="w-full py-3 md:py-4 bg-slate-50 text-slate-600 rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-slate-100 active:scale-95"
                 >
-                  Geri Dön ve Yap
+                  {t('dash_go_back_do_it')}
                 </button>
               </div>
             </motion.div>
@@ -861,14 +984,14 @@ export default function Dashboard() {
                 <CheckCircle2 size={32} className="md:w-10 md:h-10" />
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl md:text-2xl font-black text-slate-900">Harika İş!</h3>
-                <p className="text-slate-500 text-sm md:text-base font-medium">Bu görev senin için nasıldı?</p>
+                <h3 className="text-xl md:text-2xl font-black text-slate-900">{t('dash_great_job')}</h3>
+                <p className="text-slate-500 text-sm md:text-base font-medium">{t('dash_how_was_task')}</p>
               </div>
               <div className="grid gap-2 md:gap-3">
                 {[
-                  { id: 'easy', label: 'Kolay', color: 'bg-green-50 text-green-600' },
-                  { id: 'normal', label: 'Normal', color: 'bg-indigo-50 text-indigo-600' },
-                  { id: 'hard', label: 'Zor', color: 'bg-red-50 text-red-600' }
+                  { id: 'easy', label: t('dash_easy'), color: 'bg-green-50 text-green-600' },
+                  { id: 'normal', label: t('dash_normal'), color: 'bg-indigo-50 text-indigo-600' },
+                  { id: 'hard', label: t('dash_hard'), color: 'bg-red-50 text-red-600' }
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -883,7 +1006,7 @@ export default function Dashboard() {
                 onClick={() => setShowFeedback(false)}
                 className="text-slate-400 font-bold text-xs md:text-sm hover:text-slate-600"
               >
-                Geç
+                {t('dash_skip')}
               </button>
             </motion.div>
           </div>

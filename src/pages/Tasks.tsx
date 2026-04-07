@@ -3,8 +3,10 @@ import type { FormEvent } from 'react';
 import { taskService } from '../services/api';
 import { Plus, Trash2, CheckCircle, Circle, Loader2, RefreshCw } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Tasks() {
+  const { t, language } = useLanguage();
   const [tasks, setTasks] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [loading, setLoading] = useState(true);
@@ -73,13 +75,13 @@ export default function Tasks() {
     <div className="max-w-2xl mx-auto space-y-8">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Görevler</h1>
-          <p className="text-slate-500">Yapabileceğin her şey burada. AI bunlardan birini seçecek.</p>
+          <h1 className="text-3xl font-bold text-slate-900">{t('tasks_title')}</h1>
+          <p className="text-slate-500">{t('tasks_subtitle')}</p>
         </div>
         <button 
           onClick={loadTasks}
           className="p-3 bg-white border border-slate-100 rounded-2xl text-slate-400 hover:text-indigo-600 hover:border-indigo-100 transition-all shadow-sm"
-          title="Yenile"
+          title={t('dash_sync_button')}
         >
           <RefreshCw size={20} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -90,7 +92,7 @@ export default function Tasks() {
           type="text"
           value={newTitle}
           onChange={(e) => setNewTitle(e.target.value)}
-          placeholder="Ne yapılması gerekiyor?"
+          placeholder={t('tasks_placeholder')}
           className="flex-1 px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-sm md:text-base"
         />
         <button
@@ -98,7 +100,7 @@ export default function Tasks() {
           disabled={adding}
           className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center gap-2 text-sm md:text-base"
         >
-          {adding ? <Loader2 className="animate-spin" size={20} /> : <><Plus size={20} /> Ekle</>}
+          {adding ? <Loader2 className="animate-spin" size={20} /> : <><Plus size={20} /> {t('tasks_add_button')}</>}
         </button>
       </form>
 
@@ -125,7 +127,7 @@ export default function Tasks() {
                   {task.title}
                 </span>
                 {task.is_started && !task.is_completed && (
-                  <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-1">Başlandı</span>
+                  <span className="text-[10px] font-black text-indigo-500 uppercase tracking-widest mt-1">{t('tasks_started_label')}</span>
                 )}
               </div>
 
@@ -141,7 +143,7 @@ export default function Tasks() {
 
         {tasks.length === 0 && (
           <div className="text-center py-12 text-slate-400">
-            Henüz görev yok. Yukarıdan bir tane ekleyerek başla.
+            {t('tasks_empty_msg')}
           </div>
         )}
       </div>

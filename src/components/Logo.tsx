@@ -15,47 +15,46 @@ export default function Logo({ className = "", size = 24 }: LogoProps) {
         className="w-full h-full"
       >
         <defs>
-          <linearGradient id="logo-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#06b6d4" />
-            <stop offset="100%" stopColor="#8b5cf6" />
+          <linearGradient id="focus-logo-gradient" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#4f46e5" />
+            <stop offset="100%" stopColor="#06b6d4" />
           </linearGradient>
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
-            <feMerge>
-              <feMergeNode in="coloredBlur"/>
-              <feMergeNode in="SourceGraphic"/>
-            </feMerge>
+          <filter id="logo-glow">
+            <feGaussianBlur stdDeviation="2" result="blur" />
+            <feComposite in="SourceGraphic" in2="blur" operator="over" />
           </filter>
         </defs>
         
-        {/* Stylized AF Arrow */}
+        {/* Main Arrow Shape */}
         <path 
-          d="M20 10 L80 50 L20 90 L35 50 L20 10 Z" 
-          stroke="url(#logo-gradient)" 
-          strokeWidth="6" 
+          d="M20 10 L85 50 L20 90 L35 50 L20 10 Z" 
+          fill="url(#focus-logo-gradient)"
+          stroke="#4f46e5" 
+          strokeWidth="4" 
           strokeLinecap="round" 
           strokeLinejoin="round"
+          filter="url(#logo-glow)"
         />
         
-        {/* Inner A line */}
+        {/* Inner Detail Lines */}
         <path 
-          d="M45 35 L65 35" 
-          stroke="url(#logo-gradient)" 
-          strokeWidth="6" 
+          d="M40 40 L60 40" 
+          stroke="white" 
+          strokeWidth="4" 
           strokeLinecap="round"
+          strokeOpacity="0.6"
         />
-        
-        {/* Inner F line */}
         <path 
-          d="M40 65 L60 65" 
-          stroke="url(#logo-gradient)" 
-          strokeWidth="6" 
+          d="M40 60 L55 60" 
+          stroke="white" 
+          strokeWidth="4" 
           strokeLinecap="round"
+          strokeOpacity="0.4"
         />
 
-        {/* Tip Glow */}
-        <circle cx="80" cy="50" r="6" fill="#06b6d4" filter="url(#glow)" opacity="0.8" />
-        <circle cx="80" cy="50" r="3" fill="white" />
+        {/* Tip Detail */}
+        <circle cx="85" cy="50" r="6" fill="white" />
+        <circle cx="85" cy="50" r="3" fill="#06b6d4" />
       </svg>
     </div>
   );

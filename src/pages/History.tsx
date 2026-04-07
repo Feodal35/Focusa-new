@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react';
 import { focusService, analyticsService } from '../services/api';
 import { History, Calendar, CheckCircle2, XCircle, Loader2, Sparkles, BrainCircuit, RefreshCw } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function HistoryPage() {
+  const { t, language } = useLanguage();
   const [history, setHistory] = useState<any[]>([]);
   const [analytics, setAnalytics] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -38,7 +40,7 @@ export default function HistoryPage() {
   if (loading) return (
     <div className="min-h-[60vh] flex flex-col items-center justify-center gap-4">
       <Loader2 className="animate-spin text-indigo-600" size={40} />
-      <p className="text-slate-400 font-medium">Geçmiş yükleniyor...</p>
+      <p className="text-slate-400 font-medium">{t('common_loading')}</p>
     </div>
   );
 
@@ -48,18 +50,18 @@ export default function HistoryPage() {
         <div className="flex items-center justify-between">
           <h1 className="text-3xl font-black text-slate-900 flex items-center gap-3">
             <History className="text-indigo-600" />
-            Odak Geçmişi
+            {t('nav_history')}
           </h1>
           <button 
             onClick={() => loadData(true)}
             disabled={syncing}
             className="p-2 text-slate-400 hover:text-indigo-600 transition-colors disabled:opacity-50"
-            title="Verileri Senkronize Et"
+            title={t('dash_sync_button')}
           >
             <RefreshCw className={syncing ? "animate-spin" : ""} size={20} />
           </button>
         </div>
-        <p className="text-slate-500 font-medium">Geçmişteki kararların ve başarıların.</p>
+        <p className="text-slate-500 font-medium">{t('history_subtitle')}</p>
       </header>
 
       {/* AI Learning Status */}
@@ -72,25 +74,25 @@ export default function HistoryPage() {
             <div className="w-10 h-10 bg-indigo-500 rounded-xl flex items-center justify-center">
               <Sparkles size={20} />
             </div>
-            <h2 className="text-xl font-black">AI Öğrenme Durumu</h2>
+            <h2 className="text-xl font-black">{t('history_ai_learning_title')}</h2>
           </div>
           <div className="grid grid-cols-3 gap-4">
             <div className="space-y-1">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Kolay Bulunanlar</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('history_found_easy')}</p>
               <p className="text-2xl font-black">{analytics?.feedbackStats?.easy || 0}</p>
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Normal Bulunanlar</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('history_found_normal')}</p>
               <p className="text-2xl font-black">{analytics?.feedbackStats?.normal || 0}</p>
             </div>
             <div className="space-y-1">
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Zor Bulunanlar</p>
+              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{t('history_found_hard')}</p>
               <p className="text-2xl font-black">{analytics?.feedbackStats?.hard || 0}</p>
             </div>
           </div>
           <div className="p-4 bg-white/5 rounded-2xl border border-white/10">
             <p className="text-sm font-medium text-slate-300 italic">
-              "AI, zorluk geri bildirimlerine göre görevlerin sertlik derecesini otomatik olarak ayarlıyor. {analytics?.feedbackStats?.easy > 3 ? 'Çok fazla kolay görev bildirdin, AI yakında vites yükseltecek.' : 'Şu an dengeli bir öğrenme sürecindeyiz.'}"
+              {t('history_ai_msg_prefix')} {analytics?.feedbackStats?.easy > 3 ? t('history_ai_msg_too_easy') : t('history_ai_msg_balanced')}
             </p>
           </div>
         </div>
@@ -113,12 +115,12 @@ export default function HistoryPage() {
               <div className="flex-1 space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-black text-slate-400 uppercase tracking-widest">
-                    {new Date(item.created_at).toLocaleDateString('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' })}
+                    {new Date(item.created_at).toLocaleDateString(language === 'tr' ? 'tr-TR' : (language === 'en' ? 'en-US' : (language === 'de' ? 'de-DE' : 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long' })}
                   </p>
                   {item.is_completed ? (
-                    <span className="text-[10px] font-black bg-green-100 text-green-600 px-2 py-1 rounded-md uppercase tracking-tighter">Tamamlandı</span>
+                    <span className="text-[10px] font-black bg-green-100 text-green-600 px-2 py-1 rounded-md uppercase tracking-tighter">{t('history_completed_label')}</span>
                   ) : (
-                    <span className="text-[10px] font-black bg-slate-100 text-slate-400 px-2 py-1 rounded-md uppercase tracking-tighter">Atlandı</span>
+                    <span className="text-[10px] font-black bg-slate-100 text-slate-400 px-2 py-1 rounded-md uppercase tracking-tighter">{t('history_skipped_label')}</span>
                   )}
                 </div>
                 <h3 className="text-xl font-black text-slate-900 leading-tight">{item.focus_text}</h3>
@@ -128,7 +130,7 @@ export default function HistoryPage() {
           ))
         ) : (
           <div className="text-center py-20 bg-white rounded-[2.5rem] border-2 border-dashed border-slate-100">
-            <p className="text-slate-400 font-bold">Henüz bir geçmiş kaydı yok.</p>
+            <p className="text-slate-400 font-bold">{t('history_empty_msg')}</p>
           </div>
         )}
       </div>

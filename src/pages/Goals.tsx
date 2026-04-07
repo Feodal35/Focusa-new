@@ -3,8 +3,10 @@ import type { FormEvent } from 'react';
 import { goalService } from '../services/api';
 import { Plus, Trophy, Loader2, Star, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Goals() {
+  const { t, language } = useLanguage();
   const [goals, setGoals] = useState<any[]>([]);
   const [newTitle, setNewTitle] = useState('');
   const [priority, setPriority] = useState(1);
@@ -56,23 +58,23 @@ export default function Goals() {
   return (
     <div className="max-w-2xl mx-auto space-y-6 md:space-y-8">
       <header>
-        <h1 className="text-2xl md:text-3xl font-bold text-slate-900">Uzun Vadeli Hedefler</h1>
-        <p className="text-sm md:text-base text-slate-500">Neye doğru çalışıyorsun? AI bunları görevleri önceliklendirmek için kullanır.</p>
+        <h1 className="text-2xl md:text-3xl font-bold text-slate-900">{t('goals_title')}</h1>
+        <p className="text-sm md:text-base text-slate-500">{t('goals_subtitle')}</p>
       </header>
 
       <form onSubmit={handleAddGoal} className="bg-white p-4 md:p-6 rounded-2xl shadow-sm border border-slate-100 space-y-4">
         <div>
-          <label className="block text-xs md:text-sm font-medium text-slate-700 mb-1">Hedef Başlığı</label>
+          <label className="block text-xs md:text-sm font-medium text-slate-700 mb-1">{t('goals_label_title')}</label>
           <input
             type="text"
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
-            placeholder="örn. React Öğren, Maraton Koş"
+            placeholder={t('goals_placeholder')}
             className="w-full px-4 py-2 md:py-3 rounded-lg md:rounded-xl border border-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 text-sm md:text-base"
           />
         </div>
         <div>
-          <label className="block text-xs md:text-sm font-medium text-slate-700 mb-1">Öncelik (1-10)</label>
+          <label className="block text-xs md:text-sm font-medium text-slate-700 mb-1">{t('goals_priority_label')}</label>
           <input
             type="range"
             min="1"
@@ -82,9 +84,9 @@ export default function Goals() {
             className="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
           />
           <div className="flex justify-between text-[10px] md:text-xs text-slate-400 mt-1">
-            <span>Düşük</span>
-            <span className="font-bold text-indigo-600">Seviye {priority}</span>
-            <span>Yüksek</span>
+            <span>{t('goals_low')}</span>
+            <span className="font-bold text-indigo-600">{t('goals_level')} {priority}</span>
+            <span>{t('goals_high')}</span>
           </div>
         </div>
         <button
@@ -92,7 +94,7 @@ export default function Goals() {
           disabled={adding}
           className="w-full bg-indigo-600 text-white py-3 md:py-4 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center gap-2 text-sm md:text-base"
         >
-          {adding ? <Loader2 className="animate-spin" size={20} /> : <><Plus size={20} /> Hedef Ekle</>}
+          {adding ? <Loader2 className="animate-spin" size={20} /> : <><Plus size={20} /> {t('goals_add_button')}</>}
         </button>
       </form>
 
@@ -134,7 +136,7 @@ export default function Goals() {
 
         {goals.length === 0 && (
           <div className="text-center py-12 text-slate-400">
-            Henüz hedef belirlenmedi. AI'nın sana rehberlik etmesi için ilk hedefini ekle.
+            {t('goals_empty_msg')}
           </div>
         )}
       </div>

@@ -4,8 +4,10 @@ import { decisionService } from '../services/api';
 import { aiService } from '../services/aiService';
 import { HelpCircle, Send, Loader2, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 export default function Decisions() {
+  const { t, language } = useLanguage();
   const [question, setQuestion] = useState('');
   const [decisions, setDecisions] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -31,7 +33,7 @@ export default function Decisions() {
     if (!question.trim()) return;
     setAsking(true);
     try {
-      const result = await aiService.makeDecision(question);
+      const result = await aiService.makeDecision(question, language);
       const { data } = await decisionService.saveDecision(question, result.answer) as any;
       setDecisions([data, ...decisions]);
       setQuestion('');
@@ -47,15 +49,15 @@ export default function Decisions() {
   return (
     <div className="max-w-2xl mx-auto space-y-8">
       <header>
-        <h1 className="text-3xl font-bold text-slate-900">Karar Destek</h1>
-        <p className="text-slate-500">Takıldın mı? AI'dan doğrudan ve kararlı bir cevap iste.</p>
+        <h1 className="text-3xl font-bold text-slate-900">{t('decisions_title')}</h1>
+        <p className="text-slate-500">{t('decisions_subtitle')}</p>
       </header>
 
       <form onSubmit={handleAsk} className="relative">
         <textarea
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Yeni projeye mi başlamalıyım yoksa eskiyi mi bitirmeliyim?"
+          placeholder={t('decisions_placeholder')}
           className="w-full px-6 py-6 rounded-3xl border-2 border-slate-100 focus:border-indigo-500 outline-none transition-all min-h-[120px] shadow-sm text-lg"
         />
         <button
@@ -68,7 +70,7 @@ export default function Decisions() {
       </form>
 
       <div className="space-y-6">
-        <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Önceki Kararlar</h2>
+        <h2 className="text-sm font-semibold text-slate-400 uppercase tracking-wider">{t('decisions_previous_title')}</h2>
         <AnimatePresence mode="popLayout">
           {decisions.map((d) => (
             <motion.div
@@ -97,7 +99,7 @@ export default function Decisions() {
 
         {decisions.length === 0 && (
           <div className="text-center py-12 text-slate-400">
-            Henüz karar verilmedi. İlk sorunu yukarıdan sor.
+            {t('decisions_empty_msg')}
           </div>
         )}
       </div>

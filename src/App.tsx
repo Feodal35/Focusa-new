@@ -6,72 +6,31 @@ import Decisions from './pages/Decisions';
 import HistoryPage from './pages/History';
 import Onboarding from './pages/Onboarding';
 import Settings from './pages/Settings';
-import { LayoutDashboard, ListTodo, Trophy, BrainCircuit, LogOut, Menu, X, History, Settings as SettingsIcon, WifiOff, RefreshCw, AlertCircle } from 'lucide-react';
+import { LayoutDashboard, ListTodo, Trophy, BrainCircuit, Menu, X, History, Settings as SettingsIcon, AlertCircle } from 'lucide-react';
 import Logo from './components/Logo';
 import { profileService } from './services/api';
-import { syncManager } from './services/sync';
+import { useLanguage } from './contexts/LanguageContext';
 
 export default function App() {
+  const { t, language } = useLanguage();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [onboarded, setOnboarded] = useState<boolean | null>(null);
   const [loading, setLoading] = useState(true);
   const [configError, setConfigError] = useState<string | null>(null);
-  
-  // Sync state
-  const [isOffline, setIsOffline] = useState(!navigator.onLine);
-  const [isSyncing, setIsSyncing] = useState(false);
-  const [queuedItems, setQueuedItems] = useState(syncManager.getQueue().length);
+  const [isAuthDisabled, setIsAuthDisabled] = useState(false);
 
   useEffect(() => {
-    // Fallback to your specific project URL if env var is missing
-    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || 'https://fccvlqqcobhtdkiovpny.supabase.co';
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
-    const geminiKey = (typeof process !== 'undefined' ? process.env.GEMINI_API_KEY : null) || import.meta.env.VITE_GEMINI_API_KEY;
-
-    const isValidUrl = (url: string | undefined) => {
-      if (!url) return false;
-      try {
-        const parsed = new URL(url);
-        return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-      } catch {
-        return false;
-      }
-    };
-
-    // We no longer hard-block the app if keys are missing, 
-    // instead we'll show warnings inside the app components.
     setLoading(false);
     checkOnboarding();
     
-    // Sync listeners
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-    const handleSyncQueued = () => setQueuedItems(syncManager.getQueue().length);
-    const handleSyncStarted = () => setIsSyncing(true);
-    const handleSyncCompleted = (e: any) => {
-      setIsSyncing(false);
-      setQueuedItems(e.detail.remaining);
+    const checkAuthStatus = () => {
+      if ((window as any).supabaseAuthDisabled) {
+        setIsAuthDisabled(true);
+      }
     };
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    window.addEventListener('sync-queued', handleSyncQueued);
-    window.addEventListener('sync-started', handleSyncStarted);
-    window.addEventListener('sync-completed', handleSyncCompleted);
-
-    // Initial sync check
-    if (navigator.onLine && syncManager.getQueue().length > 0) {
-      syncManager.processQueue();
-    }
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-      window.removeEventListener('sync-queued', handleSyncQueued);
-      window.removeEventListener('sync-started', handleSyncStarted);
-      window.removeEventListener('sync-completed', handleSyncCompleted);
-    };
+    const timer = setTimeout(checkAuthStatus, 2000); // Check after initial load
+    return () => clearTimeout(timer);
   }, []);
 
   const checkOnboarding = async () => {
@@ -86,18 +45,6 @@ export default function App() {
     }
   };
 
-  const [isAuthDisabled, setIsAuthDisabled] = useState(false);
-
-  useEffect(() => {
-    const checkAuthStatus = () => {
-      if ((window as any).supabaseAuthDisabled) {
-        setIsAuthDisabled(true);
-      }
-    };
-    const timer = setTimeout(checkAuthStatus, 2000); // Check after initial load
-    return () => clearTimeout(timer);
-  }, []);
-
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center bg-slate-50">
       <div className="animate-pulse text-indigo-600 font-bold text-2xl">FocusAI...</div>
@@ -111,28 +58,28 @@ export default function App() {
           <AlertCircle size={40} />
         </div>
         <div className="space-y-3">
-          <h2 className="text-3xl font-black text-slate-900">Yapılandırma Gerekli</h2>
+          <h2 className="text-3xl font-black text-slate-900">{t('config_required_title')}</h2>
           <p className="text-slate-500 font-medium text-lg leading-relaxed">{configError}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-left">
           <div className="space-y-4">
-            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">1. API Anahtarları</h3>
+            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">{t('config_api_keys')}</h3>
             <div className="bg-slate-50 p-5 rounded-2xl text-xs font-mono text-slate-600 space-y-2 border border-slate-100">
-              <p>• Supabase projenize gidin</p>
-              <p>• Project Settings &gt; API</p>
-              <p>• URL ve anon key'i kopyalayın</p>
-              <p>• AI Studio Ayarlar menüsüne ekleyin</p>
+              <p>• {t('config_supabase_go')}</p>
+              <p>• {t('config_supabase_api')}</p>
+              <p>• {t('config_supabase_copy')}</p>
+              <p>• {t('config_supabase_add')}</p>
             </div>
           </div>
 
           <div className="space-y-4">
-            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">2. Veritabanı ve Auth</h3>
+            <h3 className="font-black text-slate-900 uppercase tracking-widest text-xs">{t('config_db_auth')}</h3>
             <div className="bg-slate-50 p-5 rounded-2xl text-xs font-mono text-slate-600 space-y-2 border border-slate-100">
-              <p>• Supabase SQL Editor'ü açın</p>
-              <p>• Proje dosyalarındaki SQL'leri çalıştırın</p>
-              <p>• <b>Auth &gt; Providers &gt; Anonymous</b> aktif edin</p>
-              <p>• RLS politikalarını etkinleştirin</p>
+              <p>• {t('config_supabase_sql')}</p>
+              <p>• {t('config_supabase_run')}</p>
+              <p>• {t('config_supabase_anon')}</p>
+              <p>• {t('config_supabase_rls')}</p>
             </div>
           </div>
         </div>
@@ -142,7 +89,7 @@ export default function App() {
             onClick={() => window.location.reload()}
             className="w-full bg-indigo-600 text-white py-5 rounded-2xl font-black text-lg hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100"
           >
-            Yapılandırmayı Tamamladım, Yenile
+            {t('config_complete_button')}
           </button>
         </div>
       </div>
@@ -154,12 +101,12 @@ export default function App() {
   }
 
   const navItems = [
-    { id: 'dashboard', label: 'Odak', icon: LayoutDashboard },
-    { id: 'tasks', label: 'Görevler', icon: ListTodo },
-    { id: 'goals', label: 'Hedefler', icon: Trophy },
-    { id: 'decisions', label: 'Karar Ver', icon: BrainCircuit },
-    { id: 'history', label: 'Geçmiş', icon: History },
-    { id: 'settings', label: 'Ayarlar', icon: SettingsIcon },
+    { id: 'dashboard', label: t('nav_focus'), icon: LayoutDashboard },
+    { id: 'tasks', label: t('nav_tasks'), icon: ListTodo },
+    { id: 'goals', label: t('nav_goals'), icon: Trophy },
+    { id: 'decisions', label: t('nav_decisions'), icon: BrainCircuit },
+    { id: 'history', label: t('nav_history'), icon: History },
+    { id: 'settings', label: t('nav_settings'), icon: SettingsIcon },
   ];
 
   const renderContent = () => {
@@ -212,9 +159,9 @@ export default function App() {
 
       {/* Mobile Header */}
       <header className="md:hidden bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-2">
-          <Logo size={32} />
-          <span className="text-xl font-black text-slate-900">FocusAI</span>
+        <div className="flex items-center gap-3">
+          <Logo size={36} />
+          <span className="text-2xl font-black text-slate-900 tracking-tight">FocusAI</span>
         </div>
       </header>
 
@@ -227,8 +174,9 @@ export default function App() {
             <div className="flex items-center gap-3 text-red-700">
               <AlertCircle size={18} className="flex-shrink-0" />
               <p className="text-xs font-bold leading-tight">
-                Supabase Anonim Girişler kapalı! Verileriniz kaydedilemeyebilir. 
-                Lütfen Supabase panelinden <b>Auth &gt; Providers &gt; Anonymous</b> ayarını açın.
+                {language === 'tr' 
+                  ? 'Supabase Anonim Girişler kapalı! Verileriniz kaydedilemeyebilir. Lütfen Supabase panelinden Auth > Providers > Anonymous ayarını açın.' 
+                  : 'Supabase Anonymous Sign-ins are off! Your data might not be saved. Please enable Auth > Providers > Anonymous in Supabase panel.'}
               </p>
             </div>
             <button 
@@ -240,24 +188,7 @@ export default function App() {
           </div>
         )}
 
-        {/* Sync Status Banner */}
-        {(isOffline || isSyncing || queuedItems > 0) && (
-          <div className={`absolute top-0 left-0 right-0 z-40 px-4 py-2 flex items-center justify-center gap-2 text-xs font-bold transition-colors ${
-            isOffline ? 'bg-amber-100 text-amber-700' : 
-            isSyncing ? 'bg-indigo-100 text-indigo-700' : 
-            'bg-slate-100 text-slate-700'
-          }`}>
-            {isOffline ? (
-              <><WifiOff size={14} /> Çevrimdışı - Değişiklikler kaydediliyor ({queuedItems})</>
-            ) : isSyncing ? (
-              <><RefreshCw size={14} className="animate-spin" /> Senkronize ediliyor...</>
-            ) : (
-              <><RefreshCw size={14} /> {queuedItems} değişiklik senkronize edilmeyi bekliyor</>
-            )}
-          </div>
-        )}
-
-        <div className={`p-4 md:p-12 ${(isOffline || isSyncing || queuedItems > 0) ? 'mt-8' : ''}`}>
+        <div className="p-4 md:p-12">
           {renderContent()}
         </div>
       </main>

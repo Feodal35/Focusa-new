@@ -16,7 +16,7 @@ function getGenAI() {
 }
 
 export const aiService = {
-  async generateFocus(tasks: {id: string, title: string}[], goals: string[], profile: any, history: any[], feedbackStats?: any, streak?: number, personality: string = 'sert') {
+  async generateFocus(tasks: {id: string, title: string}[], goals: string[], profile: any, history: any[], feedbackStats?: any, streak?: number, personality: string = 'sert', language: string = 'tr') {
     const ai = getGenAI();
     const model = "gemini-3-flash-preview";
     const taskList = tasks.length > 0 
@@ -36,8 +36,18 @@ export const aiService = {
       personalityPrompt = "Sen bir 'DEHB Dostu' AI asistanısın. Kullanıcının Dikkat Eksikliği ve Hiperaktivite Bozukluğu (DEHB) var. Cümlelerin çok kısa, net ve eylem odaklı olmalı. Görevleri mikro adımlara böl ve dopamin sağlayacak küçük ödüller/kutlamalar ekle. Karmaşık cümlelerden kaçın.";
     }
 
+    const langMap: Record<string, string> = {
+      'tr': 'Türkçe',
+      'en': 'English',
+      'de': 'Deutsch',
+      'es': 'Español'
+    };
+    const targetLang = langMap[language] || 'Türkçe';
+
     const prompt = `
       ${personalityPrompt} Görevin, kullanıcıyı konfor alanından çıkarmak ve hedeflerine ulaşması için en kritik görevi belirlemektir.
+      
+      ÖNEMLİ: Tüm yanıtlarını (focus, reason, strategy, motivation, dirtyTricks) SADECE ${targetLang} dilinde ver.
       
       Kullanıcı Profili:
       - Günlük Ayrılan Zaman: ${profile?.daily_time || 2} saat
@@ -110,9 +120,17 @@ export const aiService = {
     }
   },
 
-  async makeDecision(question: string) {
+  async makeDecision(question: string, language: string = 'tr') {
     const ai = getGenAI();
     const model = "gemini-3-flash-preview";
+    const langMap: Record<string, string> = {
+      'tr': 'Türkçe',
+      'en': 'English',
+      'de': 'Deutsch',
+      'es': 'Español'
+    };
+    const targetLang = langMap[language] || 'Türkçe';
+
     const prompt = `
       User question:
       ${question}
@@ -121,6 +139,7 @@ export const aiService = {
       - choose ONE option
       - do not say "it depends"
       - be direct
+      - ALWAYS answer in ${targetLang} language, no matter the input language.
 
       Return JSON ONLY:
       {
@@ -153,17 +172,26 @@ export const aiService = {
     }
   },
 
-  async checkExcuse(text: string) {
+  async checkExcuse(text: string, language: string = 'tr') {
     const ai = getGenAI();
     const model = "gemini-3-flash-preview";
     
+    const langMap: Record<string, string> = {
+      'tr': 'Türkçe',
+      'en': 'English',
+      'de': 'Deutsch',
+      'es': 'Español'
+    };
+    const targetLang = langMap[language] || 'Türkçe';
+
     const prompt = `
       Kullanıcı bir görevden kaçmak için şu bahaneyi uydurdu: "${text}"
       
       Görevin:
       1. Bu bir geçerli engel mi yoksa sadece bir bahane mi analiz et.
       2. Kullanıcıyı sarsacak, gerekirse biraz sert ama motive edici bir cevap ver.
-      3. JSON formatında dön: { "is_excuse": boolean, "message": string }
+      3. Tüm yanıtlarını SADECE ${targetLang} dilinde ver.
+      4. JSON formatında dön: { "is_excuse": boolean, "message": string }
     `;
 
     try {

@@ -212,8 +212,6 @@ export const analyticsService = {
       const safeTasks = tasks || [];
       const safeFeedbacks = feedbacks || [];
 
-      console.log(`[Sync] Found ${safeHistory.length} focus items, ${safeTasks.length} tasks, and ${safeFeedbacks.length} feedbacks`);
-
       // Aggregate feedback stats
       const feedbackStats = {
         easy: safeFeedbacks.filter(f => f.difficulty === 'easy').length,
@@ -237,11 +235,6 @@ export const analyticsService = {
       const completedFocusCount = safeHistory.filter(f => f.is_completed).length;
       const totalCompleted = completedFocusCount + independentTasks.length;
       
-      // Calculate level: 1 level per 10 tasks, starting at level 1
-      const level = Math.floor(totalCompleted / 10) + 1;
-      
-      console.log(`[Sync] Total: ${totalCompleted}, Level: ${level}, Focuses: ${completedFocusCount}, Independent Tasks: ${independentTasks.length}`);
-
       let currentStreak = 0;
       if (completedDates.size > 0) {
         let checkDate = new Date();
@@ -260,6 +253,24 @@ export const analyticsService = {
         }
       }
 
+      // Calculate XP: 10 XP per task + streak bonus (5 XP * current_streak)
+      const experience = (totalCompleted * 10) + (currentStreak * 5);
+      
+      // Calculate level based on XP thresholds
+      const getLevel = (xp: number) => {
+        if (xp >= 30000) return 10;
+        if (xp >= 15000) return 9;
+        if (xp >= 8000) return 8;
+        if (xp >= 4000) return 7;
+        if (xp >= 2000) return 6;
+        if (xp >= 1000) return 5;
+        if (xp >= 500) return 4;
+        if (xp >= 250) return 3;
+        if (xp >= 100) return 2;
+        return 1;
+      };
+      const level = getLevel(experience);
+      
       const now = new Date();
       const dayOfWeek = now.getDay();
       const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
@@ -267,8 +278,6 @@ export const analyticsService = {
       monday.setHours(0, 0, 0, 0);
       monday.setDate(now.getDate() - diffToMonday);
       const weekStart = getLocalDateStr(monday);
-
-      console.log(`[Sync] Week start: ${weekStart}, Today: ${todayStr}`);
 
       const chartData = [];
       let completedDays = 0;
@@ -298,13 +307,14 @@ export const analyticsService = {
       }
 
       // Final combined upserts
-      const [analyticsRes, weeklyRes] = await Promise.all([
+      const [analyticsRes, weeklyRes, profileRes] = await Promise.all([
         supabase.from('analytics').upsert({
           user_id: userId,
           total_completed: totalCompleted,
           current_streak: currentStreak,
           weekly_completed: completedDays,
           level: level,
+          experience: experience,
           feedback_stats: feedbackStats
         }, { onConflict: 'user_id' }),
         supabase.from('weekly_analytics').upsert({
@@ -313,13 +323,16 @@ export const analyticsService = {
           chart_data: chartData,
           completed_days: completedDays,
           missed_days: missedDays
-        }, { onConflict: 'user_id,week_start' })
+        }, { onConflict: 'user_id,week_start' }),
+        supabase.from('user_profiles').update({
+          level: level,
+          experience: experience
+        }).eq('user_id', userId)
       ]);
 
       if (analyticsRes.error) throw analyticsRes.error;
       if (weeklyRes.error) throw weeklyRes.error;
-
-      console.log(`Analytics synced for user ${userId}: ${totalCompleted} total, ${currentStreak} streak`);
+      if (profileRes.error) throw profileRes.error;
 
       return { data: { success: true } };
     } catch (error) {

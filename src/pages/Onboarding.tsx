@@ -1,14 +1,16 @@
 import { useState } from 'react';
 import { profileService, goalService } from '../services/api';
-import { Target, Clock, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Target, Clock, AlertCircle, ArrowRight, CheckCircle2, Globe } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLanguage } from '../contexts/LanguageContext';
 
 interface OnboardingProps {
   onComplete: () => void;
 }
 
 export default function Onboarding({ onComplete }: OnboardingProps) {
-  const [step, setStep] = useState(1);
+  const { t, language, setLanguage } = useLanguage();
+  const [step, setStep] = useState(0);
   const [goals, setGoals] = useState<string[]>([]);
   const [currentGoal, setCurrentGoal] = useState('');
   const [dailyTime, setDailyTime] = useState(2);
@@ -36,7 +38,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
       onComplete();
     } catch (err) {
       console.error("Onboarding error:", err);
-      alert("Bir hata oluştu, lütfen tekrar deneyin.");
+      alert(t('onboarding_error'));
     } finally {
       setLoading(false);
     }
@@ -51,11 +53,58 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
           <motion.div 
             className="h-full bg-indigo-600"
             initial={{ width: '0%' }}
-            animate={{ width: `${(step / 3) * 100}%` }}
+            animate={{ width: `${(step / 4) * 100}%` }}
           />
         </div>
 
         <AnimatePresence mode="wait">
+          {step === 0 && (
+            <motion.div
+              key="step0"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="space-y-6 md:space-y-8"
+            >
+              <div className="space-y-3 md:space-y-4">
+                <div className="w-12 h-12 md:w-16 md:h-16 bg-indigo-50 rounded-xl md:rounded-2xl flex items-center justify-center text-indigo-600">
+                  <Globe size={24} className="md:w-8 md:h-8" />
+                </div>
+                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">{t('onboarding_lang_title')}</h1>
+                <p className="text-sm md:text-base text-slate-500 font-medium">{t('onboarding_lang_subtitle')}</p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'tr', label: 'Türkçe' },
+                  { id: 'en', label: 'English' },
+                  { id: 'de', label: 'Deutsch' },
+                  { id: 'es', label: 'Español' }
+                ].map((lang) => (
+                  <button
+                    key={lang.id}
+                    onClick={() => setLanguage(lang.id as any)}
+                    className={`
+                      p-4 rounded-2xl border-2 font-bold transition-all
+                      ${language === lang.id 
+                        ? 'border-indigo-600 bg-indigo-50 text-indigo-600' 
+                        : 'border-slate-100 hover:border-indigo-200 bg-white text-slate-600'}
+                    `}
+                  >
+                    {lang.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                onClick={() => setStep(1)}
+                className="w-full bg-slate-900 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg flex items-center justify-center gap-3 hover:bg-slate-800 transition-all"
+              >
+                {t('onboarding_continue')} <ArrowRight size={20} />
+              </button>
+            </motion.div>
+          )}
+
           {step === 1 && (
             <motion.div
               key="step1"
@@ -68,8 +117,8 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 <div className="w-12 h-12 md:w-16 md:h-16 bg-indigo-50 rounded-xl md:rounded-2xl flex items-center justify-center text-indigo-600">
                   <Target size={24} className="md:w-8 md:h-8" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">Hedeflerin Neler?</h1>
-                <p className="text-sm md:text-base text-slate-500 font-medium">Uzun vadede neyi başarmak istiyorsun? AI bu hedefleri odağını belirlemek için kullanacak.</p>
+                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">{t('onboarding_goals_title')}</h1>
+                <p className="text-sm md:text-base text-slate-500 font-medium">{t('onboarding_goals_subtitle')}</p>
               </div>
 
               <div className="space-y-4">
@@ -79,14 +128,14 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                     value={currentGoal}
                     onChange={(e) => setCurrentGoal(e.target.value)}
                     onKeyPress={(e) => e.key === 'Enter' && handleAddGoal()}
-                    placeholder="örn. Yeni bir dil öğren"
+                    placeholder={t('onboarding_goals_placeholder')}
                     className="flex-1 px-4 py-3 md:px-6 md:py-4 bg-slate-50 border border-slate-100 rounded-xl md:rounded-2xl focus:ring-4 focus:ring-indigo-500/10 outline-none font-medium text-sm md:text-base"
                   />
                   <button 
                     onClick={handleAddGoal}
                     className="bg-indigo-600 text-white px-6 py-3 md:py-0 rounded-xl md:rounded-2xl font-bold hover:bg-indigo-700 transition-all text-sm md:text-base"
                   >
-                    Ekle
+                    {t('onboarding_goals_add')}
                   </button>
                 </div>
 
@@ -104,7 +153,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 onClick={() => setStep(2)}
                 className="w-full bg-slate-900 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg flex items-center justify-center gap-3 hover:bg-slate-800 transition-all disabled:opacity-50"
               >
-                Devam Et <ArrowRight size={20} />
+                {t('onboarding_continue')} <ArrowRight size={20} />
               </button>
             </motion.div>
           )}
@@ -121,8 +170,8 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 <div className="w-12 h-12 md:w-16 md:h-16 bg-indigo-50 rounded-xl md:rounded-2xl flex items-center justify-center text-indigo-600">
                   <Clock size={24} className="md:w-8 md:h-8" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">Zaman Ayırabilir Misin?</h1>
-                <p className="text-sm md:text-base text-slate-500 font-medium">Günde ortalama kaç saati hedeflerine odaklanmak için ayırabilirsin?</p>
+                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">{t('onboarding_time_title')}</h1>
+                <p className="text-sm md:text-base text-slate-500 font-medium">{t('onboarding_time_subtitle')}</p>
               </div>
 
               <div className="space-y-6">
@@ -135,7 +184,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                   </button>
                   <div className="text-center">
                     <span className="text-4xl md:text-6xl font-black text-indigo-600">{dailyTime}</span>
-                    <span className="text-xs md:text-slate-400 font-bold ml-1 md:ml-2">SAAT</span>
+                    <span className="text-xs md:text-slate-400 font-bold ml-1 md:ml-2">{t('onboarding_time_hours')}</span>
                   </div>
                   <button 
                     onClick={() => setDailyTime(Math.min(24, dailyTime + 1))}
@@ -150,7 +199,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 onClick={() => setStep(3)}
                 className="w-full bg-slate-900 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg flex items-center justify-center gap-3 hover:bg-slate-800 transition-all"
               >
-                Devam Et <ArrowRight size={20} />
+                {t('onboarding_continue')} <ArrowRight size={20} />
               </button>
             </motion.div>
           )}
@@ -167,17 +216,17 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 <div className="w-12 h-12 md:w-16 md:h-16 bg-indigo-50 rounded-xl md:rounded-2xl flex items-center justify-center text-indigo-600">
                   <AlertCircle size={24} className="md:w-8 md:h-8" />
                 </div>
-                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">En Büyük Engelin Ne?</h1>
-                <p className="text-sm md:text-base text-slate-500 font-medium">Seni hedeflerinden alıkoyan en büyük problem hangisi?</p>
+                <h1 className="text-2xl md:text-3xl font-black text-slate-900 leading-tight">{t('onboarding_obstacle_title')}</h1>
+                <p className="text-sm md:text-base text-slate-500 font-medium">{t('onboarding_obstacle_subtitle')}</p>
               </div>
 
               <div className="grid gap-2 md:gap-3">
                 {[
-                  { id: 'erteleme', label: 'Erteleme (Procrastination)', desc: 'İşe başlamakta zorlanıyorum.' },
-                  { id: 'cok_is', label: 'Çok Fazla İş', desc: 'Nereden başlayacağımı bilmiyorum.' },
-                  { id: 'yonsuzluk', label: 'Yönsüzlük', desc: 'Neye odaklanmam gerektiğini bilmiyorum.' },
-                  { id: 'dehb', label: 'DEHB (Dikkat Eksikliği)', desc: 'Odaklanmakta ve sürdürmekte zorlanıyorum.' },
-                  { id: 'uyku', label: 'Uyku Problemi / Yorgunluk', desc: 'Sürekli yorgun hissediyorum ve uykumu alamıyorum.' }
+                  { id: 'erteleme', label: t('onboarding_obstacle_procrastination'), desc: t('onboarding_obstacle_procrastination_desc') },
+                  { id: 'cok_is', label: t('onboarding_obstacle_too_much'), desc: t('onboarding_obstacle_too_much_desc') },
+                  { id: 'yonsuzluk', label: t('onboarding_obstacle_direction'), desc: t('onboarding_obstacle_direction_desc') },
+                  { id: 'dehb', label: t('onboarding_obstacle_adhd'), desc: t('onboarding_obstacle_adhd_desc') },
+                  { id: 'uyku', label: t('onboarding_obstacle_sleep'), desc: t('onboarding_obstacle_sleep_desc') }
                 ].map((opt) => (
                   <button
                     key={opt.id}
@@ -200,7 +249,7 @@ export default function Onboarding({ onComplete }: OnboardingProps) {
                 onClick={handleFinish}
                 className="w-full bg-indigo-600 text-white py-4 md:py-5 rounded-xl md:rounded-2xl font-black text-base md:text-lg flex items-center justify-center gap-3 hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 disabled:opacity-50"
               >
-                {loading ? 'Hazırlanıyor...' : 'Başlayalım!'}
+                {loading ? t('onboarding_preparing') : t('onboarding_start')}
               </button>
             </motion.div>
           )}

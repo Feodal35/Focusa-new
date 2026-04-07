@@ -1,5 +1,5 @@
 {
-  "name": "Remix: FocusAI – Daily Decision \u0026 Focus Assistant",
-  "description": "A daily assistant that helps you choose one task to focus on and supports your decision-making using AI.",
+  "name": "FocusAI – Daily Decision & Focus Assistant",
+  "description": "A daily assistant that helps you choose one task to focus on and supports your decision-making using AI. Features a progressive leveling system, hardcore mode, and AI-powered excuse detection to eliminate procrastination.",
   "requestFramePermissions": []
 }
