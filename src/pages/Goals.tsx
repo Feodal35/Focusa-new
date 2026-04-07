@@ -53,7 +53,7 @@ export default function Goals() {
     }
   };
 
-  if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-indigo-600" /></div>;
+  // if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-indigo-600" /></div>;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6 md:space-y-8">
@@ -98,7 +98,12 @@ export default function Goals() {
         </button>
       </form>
 
-      <div className="grid gap-3 md:gap-4">
+      <div className="grid gap-3 md:gap-4 relative min-h-[100px]">
+        {loading && (
+          <div className="absolute inset-0 bg-slate-50/50 backdrop-blur-[1px] z-10 flex items-center justify-center rounded-3xl">
+            <Loader2 className="animate-spin text-indigo-600" size={32} />
+          </div>
+        )}
         <AnimatePresence mode="popLayout">
           {goals.map((goal) => (
             <motion.div

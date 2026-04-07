@@ -70,7 +70,7 @@ export default function Tasks() {
     }
   };
 
-  if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-indigo-600" /></div>;
+  // if (loading) return <div className="flex justify-center p-12"><Loader2 className="animate-spin text-indigo-600" /></div>;
 
   return (
     <div className="max-w-2xl mx-auto space-y-8">
@@ -98,15 +98,25 @@ export default function Tasks() {
         />
         <button
           type="submit"
-          disabled={adding}
-          className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center gap-2 text-sm md:text-base"
+          disabled={adding || loading}
+          className="bg-indigo-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-indigo-700 transition-all flex items-center justify-center gap-2 text-sm md:text-base disabled:opacity-50"
         >
           {adding ? <Loader2 className="animate-spin" size={20} /> : <><Plus size={20} /> {t('tasks_add_button')}</>}
         </button>
       </form>
 
-      <div className="space-y-3">
+      <div className="space-y-3 relative min-h-[100px]">
+        {loading && (
+          <div className="absolute inset-0 bg-slate-50/50 backdrop-blur-[1px] z-10 flex items-center justify-center rounded-3xl">
+            <Loader2 className="animate-spin text-indigo-600" size={32} />
+          </div>
+        )}
         <AnimatePresence mode="popLayout">
+          {tasks.length === 0 && !loading && (
+            <div className="text-center py-12 text-slate-400 font-medium">
+              {t('tasks_empty_msg')}
+            </div>
+          )}
           {tasks.map((task) => (
             <motion.div
               key={task.id}

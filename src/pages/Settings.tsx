@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { settingsService, profileService, analyticsService } from '../services/api';
-import { BrainCircuit, Check, Loader2, Sparkles, User, Shield, Heart, Zap, Skull, RefreshCw, Database, Trash2, AlertCircle, Languages, X, ArrowRight, Lock } from 'lucide-react';
+import { BrainCircuit, Check, Loader2, Sparkles, User, Shield, Heart, Zap, Skull, RefreshCw, Database, Trash2, AlertCircle, Languages, X, ArrowRight, Lock, Copy, Image as ImageIcon } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'react-hot-toast';
 import { useLanguage } from '../contexts/LanguageContext';
+import Logo from '../components/Logo';
 
 export default function Settings() {
   const { language, setLanguage, t } = useLanguage();
@@ -282,6 +283,71 @@ export default function Settings() {
           >
             {saving ? <Loader2 className="animate-spin" /> : <><Trash2 size={24} /> {t('settings_reset')}</>}
           </button>
+        </div>
+      </div>
+
+      {/* Branding Section */}
+      <div className="mt-12 pt-8 border-t border-slate-100 space-y-6">
+        <header className="space-y-2">
+          <h2 className="text-2xl font-black text-slate-900 flex items-center gap-3">
+            <ImageIcon className="text-indigo-600" />
+            {t('settings_branding')}
+          </h2>
+          <p className="text-slate-500 font-medium">{t('settings_branding_subtitle')}</p>
+        </header>
+
+        <div className="bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col items-center gap-8">
+          <div className="p-8 bg-slate-50 rounded-[2rem] border border-slate-100">
+            <Logo size={120} />
+          </div>
+          
+          <div className="w-full space-y-4 text-center">
+            <p className="text-slate-500 text-sm font-medium">
+              {t('settings_branding_desc')}
+            </p>
+            
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <button
+                onClick={() => {
+                  const svgCode = `<svg width="512" height="512" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="logo-grad-main" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#06b6d4" />
+    </linearGradient>
+    <filter id="logo-glow-main" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  <circle cx="50" cy="50" r="42" stroke="url(#logo-grad-main)" stroke-width="4" stroke-dasharray="8 4" opacity="0.3" />
+  <circle cx="50" cy="50" r="32" stroke="url(#logo-grad-main)" stroke-width="6" filter="url(#logo-glow-main)" />
+  <path d="M38 35 H62 V45 H48 V55 H60 V65 H48 V75 H38 V35 Z" fill="white" fill-opacity="0.9" />
+  <circle cx="62" cy="35" r="3" fill="#06b6d4" />
+  <circle cx="60" cy="55" r="3" fill="#06b6d4" />
+  <circle cx="60" cy="65" r="3" fill="#4f46e5" />
+  <circle cx="50" cy="50" r="2" fill="#4f46e5" />
+</svg>`;
+                  navigator.clipboard.writeText(svgCode);
+                  toast.success(language === 'tr' ? 'SVG kodu kopyalandı!' : 'SVG code copied!');
+                }}
+                className="px-6 py-3 bg-slate-900 text-white rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-800 transition-all active:scale-95"
+              >
+                <Copy size={18} />
+                {t('settings_copy_svg')}
+              </button>
+              
+              <a 
+                href="/logo.svg" 
+                target="_blank" 
+                rel="noopener noreferrer"
+                className="px-6 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-slate-50 transition-all active:scale-95"
+              >
+                <ImageIcon size={18} />
+                {language === 'tr' ? 'SVG Dosyasını Aç' : 'Open SVG File'}
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 

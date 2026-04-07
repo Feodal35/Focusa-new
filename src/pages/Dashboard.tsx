@@ -813,8 +813,16 @@ export default function Dashboard() {
                     
                     {!profile?.hardcore_mode ? (
                       <>
-                        {/* Level 1-2: Context-aware buttons to reduce noise */}
-                        {(analytics?.level || 1) < 3 ? (
+                        {/* Level 1: No skipping allowed, must complete or change. Level 2: Skip allowed only after start. */}
+                        {(analytics?.level || 1) === 1 ? (
+                          <button
+                            onClick={() => setShowOverrideModal(true)}
+                            disabled={generating}
+                            className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                          >
+                            {generating ? <Loader2 className="animate-spin" size={18} /> : <><RefreshCw size={18} /> {t('dash_change')}</>}
+                          </button>
+                        ) : (analytics?.level || 1) === 2 ? (
                           <>
                             {!isStarted ? (
                               <button
