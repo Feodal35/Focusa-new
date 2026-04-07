@@ -329,13 +329,7 @@ export default function Dashboard() {
 
   const handleSkipFocus = async () => {
     if (profile?.hardcore_mode) return; // Hardcore mode prevents skipping
-    
-    if ((analytics?.level || 1) >= 6) {
-      setShowExcuseModal(true);
-    } else {
-      // Simple skip for lower levels
-      confirmSkipFocus();
-    }
+    setShowExcuseModal(true);
   };
 
   const confirmSkipFocus = async () => {
@@ -408,7 +402,17 @@ export default function Dashboard() {
     <div className="max-w-2xl mx-auto space-y-6 md:space-y-8 py-4 px-4 md:px-0">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">{t('dash_title')}</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="text-3xl md:text-5xl font-black text-slate-900 tracking-tight">{t('dash_title')}</h1>
+            <button 
+              onClick={() => loadData(true)}
+              disabled={syncing}
+              className="p-2 text-slate-300 hover:text-indigo-600 hover:bg-indigo-50 rounded-xl transition-all mt-1"
+              title={t('dash_sync_button')}
+            >
+              <RefreshCw size={20} className={syncing ? 'animate-spin' : ''} />
+            </button>
+          </div>
           <p className="text-slate-500 font-medium text-sm md:text-lg">{t('dash_subtitle')}</p>
         </div>
         <div className="flex flex-col gap-3 bg-white px-6 py-4 rounded-2xl border border-slate-100 shadow-sm self-start md:self-center min-w-[240px]">
@@ -809,20 +813,45 @@ export default function Dashboard() {
                     
                     {!profile?.hardcore_mode ? (
                       <>
-                        <button
-                          onClick={handleSkipFocus}
-                          disabled={generating}
-                          className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
-                        >
-                          {t('dash_didnt_do')}
-                        </button>
-                        <button
-                          onClick={() => setShowOverrideModal(true)}
-                          disabled={generating}
-                          className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
-                        >
-                          {generating ? <Loader2 className="animate-spin" size={18} /> : t('dash_change')}
-                        </button>
+                        {/* Level 1-2: Context-aware buttons to reduce noise */}
+                        {(analytics?.level || 1) < 3 ? (
+                          <>
+                            {!isStarted ? (
+                              <button
+                                onClick={() => setShowOverrideModal(true)}
+                                disabled={generating}
+                                className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                              >
+                                {generating ? <Loader2 className="animate-spin" size={18} /> : <><RefreshCw size={18} /> {t('dash_change')}</>}
+                              </button>
+                            ) : (
+                              <button
+                                onClick={handleSkipFocus}
+                                disabled={generating}
+                                className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                              >
+                                {t('dash_didnt_do')}
+                              </button>
+                            )}
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              onClick={handleSkipFocus}
+                              disabled={generating}
+                              className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                            >
+                              {t('dash_didnt_do')}
+                            </button>
+                            <button
+                              onClick={() => setShowOverrideModal(true)}
+                              disabled={generating}
+                              className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl border-2 border-slate-100 text-slate-400 font-bold text-sm md:text-base hover:bg-slate-50 hover:text-slate-600 transition-all flex items-center justify-center gap-2"
+                            >
+                              {generating ? <Loader2 className="animate-spin" size={18} /> : <><RefreshCw size={18} /> {t('dash_change')}</>}
+                            </button>
+                          </>
+                        )}
                       </>
                     ) : (
                       <div className="flex-1 px-4 py-4 md:py-5 rounded-xl md:rounded-2xl bg-red-50 border border-red-100 text-red-600 font-bold text-xs md:text-sm flex items-center justify-center text-center">
@@ -920,15 +949,21 @@ export default function Dashboard() {
               </div>
               <div className="space-y-2">
                 <h3 className="text-xl md:text-2xl font-black text-slate-900">{t('dash_why_didnt_do')}</h3>
-                <p className="text-slate-500 text-sm md:text-base font-medium">{t('dash_be_honest_msg')}</p>
+                <p className="text-slate-500 text-sm md:text-base font-medium">
+                  {(analytics?.level || 1) < 3 
+                    ? t('dash_are_you_sure') 
+                    : t('dash_be_honest_msg')}
+                </p>
               </div>
               
-              <textarea
-                value={excuseText}
-                onChange={(e) => setExcuseText(e.target.value)}
-                placeholder={t('dash_write_real_reason')}
-                className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl p-4 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all resize-none h-24"
-              />
+              {(analytics?.level || 1) >= 3 && (
+                <textarea
+                  value={excuseText}
+                  onChange={(e) => setExcuseText(e.target.value)}
+                  placeholder={t('dash_write_real_reason')}
+                  className="w-full bg-slate-50 border-2 border-slate-100 rounded-2xl p-4 text-slate-900 font-medium focus:outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 transition-all resize-none h-24"
+                />
+              )}
 
               {excuseResponse && (
                 <motion.div 
@@ -941,7 +976,14 @@ export default function Dashboard() {
               )}
 
               <div className="grid gap-2 md:gap-3">
-                {!excuseResponse ? (
+                {((analytics?.level || 1) < 6) ? (
+                  <button
+                    onClick={confirmSkipFocus}
+                    className="w-full py-3 md:py-4 bg-red-600 text-white rounded-xl md:rounded-2xl font-black text-sm md:text-base transition-all hover:bg-red-700 active:scale-95"
+                  >
+                    {t('dash_skip_anyway')}
+                  </button>
+                ) : !excuseResponse ? (
                   <button
                     onClick={handleExcuseCheck}
                     disabled={checkingExcuse || !excuseText.trim()}

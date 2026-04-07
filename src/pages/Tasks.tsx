@@ -17,6 +17,7 @@ export default function Tasks() {
   }, []);
 
   const loadTasks = async () => {
+    setLoading(true);
     try {
       const res = await taskService.getTasks() as any;
       const data = res.data || [];
