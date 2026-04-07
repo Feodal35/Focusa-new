@@ -320,9 +320,9 @@ export default function Settings() {
       <feComposite in="SourceGraphic" in2="blur" operator="over" />
     </filter>
   </defs>
-  <circle cx="50" cy="50" r="42" stroke="url(#logo-grad-main)" stroke-width="4" stroke-dasharray="8 4" opacity="0.3" />
+  <circle cx="50" cy="50" r="42" stroke="url(#logo-grad-main)" stroke-width="4" stroke-dasharray="8 4" opacity="0.5" />
   <circle cx="50" cy="50" r="32" stroke="url(#logo-grad-main)" stroke-width="6" filter="url(#logo-glow-main)" />
-  <path d="M38 35 H62 V45 H48 V55 H60 V65 H48 V75 H38 V35 Z" fill="white" fill-opacity="0.9" />
+  <path d="M38 35 H62 V45 H48 V55 H60 V65 H48 V75 H38 V35 Z" fill="url(#logo-grad-main)" />
   <circle cx="62" cy="35" r="3" fill="#06b6d4" />
   <circle cx="60" cy="55" r="3" fill="#06b6d4" />
   <circle cx="60" cy="65" r="3" fill="#4f46e5" />

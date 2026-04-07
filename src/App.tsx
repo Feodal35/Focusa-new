@@ -127,7 +127,7 @@ export default function App() {
       <aside className="hidden md:flex w-72 bg-white border-r border-slate-100 flex-col sticky top-0 h-screen">
         <div className="p-8">
           <div className="flex items-center gap-3 mb-12">
-            <Logo size={40} />
+            <Logo size={48} />
             <span className="text-2xl font-black text-slate-900 tracking-tight">FocusAI</span>
           </div>
 
@@ -160,7 +160,7 @@ export default function App() {
       {/* Mobile Header */}
       <header className="md:hidden bg-white border-b border-slate-100 px-6 py-4 flex items-center justify-between sticky top-0 z-50">
         <div className="flex items-center gap-3">
-          <Logo size={36} />
+          <Logo size={44} />
           <span className="text-2xl font-black text-slate-900 tracking-tight">FocusAI</span>
         </div>
       </header>
